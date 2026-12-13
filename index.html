@@ -125,9 +125,15 @@
                     <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
                 </div>
                 <h1 class="text-2xl font-bold text-stone-900 tracking-tight mb-2">나만의 비밀 서재</h1>
-                <p class="text-sm text-stone-500 leading-relaxed mb-8">
+                <p class="text-sm text-stone-500 leading-relaxed mb-6">
                     오직 허가된 내 계정으로만 열람하고 집필할 수 있는<br>개인 소설 보관 및 열람 공간입니다.
                 </p>
+
+                <!-- 인앱 브라우저 경고 배지 (카카오톡/네이버 등 감지 시 표시) -->
+                <div id="inapp-browser-warning" class="hidden mb-4 p-3.5 rounded-2xl bg-red-50 border border-red-200 text-left text-xs text-red-700 leading-relaxed">
+                    <div class="font-bold mb-1">외부 브라우저로 열어주세요</div>
+                    <p>카카오톡·네이버 등의 인앱 브라우저에서는 Google 로그인이 차단됩니다. 우측 상단/하단 메뉴에서 <strong>[Chrome으로 열기]</strong> 또는 <strong>[Safari로 열기]</strong>를 선택해 주세요.</p>
+                </div>
 
                 <!-- 허용 이메일 설정 안내 배지 -->
                 <div id="login-email-notice" class="mb-6 p-3.5 rounded-2xl bg-amber-50 border border-amber-200/80 text-left text-xs text-amber-800 leading-relaxed">
@@ -138,8 +144,8 @@
                     <p id="login-email-notice-text">코드 상단의 <code class="px-1 py-0.5 bg-amber-100 rounded font-mono">ALLOWED_EMAIL</code>에 본인 구글 이메일을 입력하면 해당 계정 외 모든 접근이 차단됩니다.</p>
                 </div>
 
-                <!-- 구글 로그인 버튼 -->
-                <button id="btn-google-login" class="w-full py-3.5 px-5 rounded-2xl bg-stone-900 hover:bg-stone-800 active:scale-[0.99] text-white font-medium text-sm flex items-center justify-center gap-3 transition shadow-sm mb-3">
+                <!-- 구글 로그인 버튼 (기본 팝업 방식) -->
+                <button id="btn-google-login" class="w-full py-3.5 px-5 rounded-2xl bg-stone-900 hover:bg-stone-800 active:scale-[0.99] text-white font-medium text-sm flex items-center justify-center gap-3 transition shadow-sm mb-2.5">
                     <svg class="w-5 h-5" viewBox="0 0 24 24">
                         <path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
                         <path fill="#34A853" d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"/>
@@ -148,6 +154,12 @@
                     </svg>
                     <span>Google 계정으로 로그인</span>
                 </button>
+
+                <!-- 모바일/팝업 오류 대안: 화면 전환(리다이렉트) 로그인 버튼 -->
+                <button id="btn-google-redirect-login" class="w-full py-3 px-4 rounded-2xl bg-stone-100 hover:bg-stone-200 active:scale-[0.99] text-stone-700 font-medium text-xs flex items-center justify-center gap-2 transition">
+                    <span>모바일 팝업 오류 시: 화면 전환으로 로그인</span>
+                </button>
+
                 <p class="text-[11px] text-stone-400 mt-4">작성한 소설과 삽화는 내 Firebase 데이터베이스에 안전하게 보관됩니다.</p>
             </div>
         </section>
@@ -694,8 +706,10 @@
             getAuth,
             GoogleAuthProvider,
             signInWithPopup,
-            signInWithCustomToken,
-            signInAnonymously,
+            signInWithRedirect,
+            getRedirectResult,
+            setPersistence,
+            browserLocalPersistence,
             signOut,
             onAuthStateChanged
         } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
@@ -744,6 +758,9 @@
         } catch (e) {
             storage = null;
         }
+
+        // 로그인 상태가 모바일 앱 재실행 후에도 유지되도록 설정
+        setPersistence(auth, browserLocalPersistence).catch(() => {});
 
         // =====================================================================
         // 1. 애플리케이션 상태 (In-Memory State)
@@ -822,7 +839,7 @@
             container.appendChild(toast);
             setTimeout(() => {
                 if (toast.parentNode) toast.remove();
-            }, 3000);
+            }, 3500);
         }
 
         function showConfirm(title, message, okText = '삭제', isDanger = true) {
@@ -1056,6 +1073,13 @@
             if (ALLOWED_EMAIL && ALLOWED_EMAIL !== 'YOUR_EMAIL@gmail.com') {
                 noticeText.innerHTML = `현재 허용된 소유자 계정: <strong class="font-mono">${escapeHtml(ALLOWED_EMAIL)}</strong>`;
             }
+
+            // 카카오톡, 네이버 등 인앱 브라우저 감지
+            const ua = navigator.userAgent || '';
+            const isInApp = /KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line|DaumApps|wv\)/i.test(ua);
+            if (isInApp) {
+                document.getElementById('inapp-browser-warning').classList.remove('hidden');
+            }
         }
         updateLoginNotice();
 
@@ -1120,24 +1144,51 @@
             showView('view-library');
         }
 
+        function createGoogleProvider() {
+            const provider = new GoogleAuthProvider();
+            provider.setCustomParameters({ prompt: 'select_account' });
+            return provider;
+        }
+
+        function handleAuthError(err) {
+            if (!err) return;
+            if (err.code === 'auth/unauthorized-domain') {
+                showToast('승인되지 않은 도메인입니다. Firebase 승인된 도메인에 사이트 주소를 추가해 주세요.', 'error');
+            } else if (err.code === 'auth/popup-blocked') {
+                showToast('팝업이 차단되었습니다. 아래 [화면 전환으로 로그인] 버튼을 눌러보세요.', 'error');
+            } else if (err.code === 'auth/operation-not-allowed') {
+                showToast('Firebase 콘솔에서 Google 로그인 사용 설정을 켜주세요.', 'error');
+            } else if (err.code !== 'auth/popup-closed-by-user' && err.code !== 'auth/cancelled-popup-request') {
+                console.error('Google 로그인 오류:', err);
+                showToast(`로그인 오류: ${err.code || err.message}`, 'error');
+            }
+        }
+
+        // 기본 팝업 로그인
         document.getElementById('btn-google-login').onclick = async () => {
             try {
-                const provider = new GoogleAuthProvider();
-                provider.setCustomParameters({ prompt: 'select_account' });
-                await signInWithPopup(auth, provider);
+                await setPersistence(auth, browserLocalPersistence);
+                await signInWithPopup(auth, createGoogleProvider());
             } catch (err) {
-                if (err.code === 'auth/unauthorized-domain') {
-                    showToast('승인되지 않은 도메인입니다. Firebase 승인된 도메인에 사이트 주소를 추가해 주세요.', 'error');
-                } else if (err.code === 'auth/popup-blocked') {
-                    showToast('브라우저에서 로그인 팝업이 차단되었습니다. 팝업을 허용해 주세요.', 'error');
-                } else if (err.code === 'auth/operation-not-allowed') {
-                    showToast('Firebase 콘솔에서 Google 로그인 사용 설정을 켜주세요.', 'error');
-                } else if (err.code !== 'auth/popup-closed-by-user') {
-                    console.error('Google 로그인 오류:', err);
-                    showToast('Google 로그인에 실패했습니다.', 'error');
-                }
+                handleAuthError(err);
             }
         };
+
+        // 모바일 팝업 오류 대안: 화면 전환(리다이렉트) 로그인
+        document.getElementById('btn-google-redirect-login').onclick = async () => {
+            try {
+                showToast('Google 로그인 화면으로 이동합니다...');
+                await setPersistence(auth, browserLocalPersistence);
+                await signInWithRedirect(auth, createGoogleProvider());
+            } catch (err) {
+                handleAuthError(err);
+            }
+        };
+
+        // 리다이렉트 로그인 복귀 결과 처리
+        getRedirectResult(auth).catch((err) => {
+            handleAuthError(err);
+        });
 
         async function handleLogout() {
             clearSubscriptions();
