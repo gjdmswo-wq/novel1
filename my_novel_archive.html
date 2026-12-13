@@ -1,0 +1,2511 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+    <title>내 서재 — 개인 소설 보관함</title>
+    <!-- 모바일 홈 화면 앱 추가(PWA) 메타 태그 -->
+    <meta name="theme-color" content="#F8F7F4">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="내 서재">
+    <link id="app-icon-link" rel="icon" type="image/png" href="">
+    <link id="apple-touch-icon-link" rel="apple-touch-icon" href="">
+    <link id="app-manifest-link" rel="manifest" href="">
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: UI용 Noto Sans KR & Inter, 소설 열람용 Noto Serif KR -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+KR:wght@300;400;500;600;700&family=Noto+Serif+KR:wght@400;600;700&display=swap" rel="stylesheet">
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['"Noto Sans KR"', 'Inter', 'sans-serif'],
+                        serif: ['"Noto Serif KR"', 'Georgia', 'serif'],
+                    },
+                    colors: {
+                        paper: '#F8F7F4',
+                        sepia: '#F5EFE0',
+                        sepiaText: '#3B3228',
+                        ink: '#1C1917',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* 기본 스크롤바 및 부드러운 전환 스타일 */
+        html, body {
+            font-family: 'Noto Sans KR', 'Inter', sans-serif;
+            background-color: #F8F7F4;
+            color: #1C1917;
+            overflow-x: hidden;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        /* 에디터 자동 높이 조절 textarea */
+        .editor-textarea {
+            resize: none;
+            overflow: hidden;
+            min-height: 3.5rem;
+            line-height: 1.9;
+        }
+        .editor-textarea:focus {
+            outline: none;
+        }
+
+        /* 뷰어 테마 클래스 */
+        .viewer-light {
+            background-color: #FFFFFF;
+            color: #1F2937;
+        }
+        .viewer-sepia {
+            background-color: #F5EFE0;
+            color: #3A3025;
+        }
+        .viewer-dark {
+            background-color: #161618;
+            color: #D4D4D8;
+        }
+
+        /* 본문 문단 스타일 */
+        .novel-paragraph {
+            white-space: pre-wrap;
+            word-break: keep-all;
+            overflow-wrap: break-word;
+        }
+
+        /* 라이트박스 확대/축소 애니메이션 */
+        .lightbox-img {
+            transition: transform 0.25s cubic-bezier(0.2, 0, 0, 1);
+            cursor: zoom-in;
+        }
+        .lightbox-img.zoomed {
+            transform: scale(1.75);
+            cursor: zoom-out;
+        }
+
+        /* 토스트 애니메이션 */
+        @keyframes slideUpFade {
+            from { opacity: 0; transform: translate(-50%, 16px); }
+            to { opacity: 1; transform: translate(-50%, 0); }
+        }
+        .toast-enter {
+            animation: slideUpFade 0.25s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-indigo-100 selection:text-indigo-900">
+
+    <!-- =================================================================== -->
+    <!-- 앱 루트 컨테이너 -->
+    <!-- =================================================================== -->
+    <div id="app" class="min-h-screen flex flex-col">
+
+        <!-- 초기 로딩 화면 -->
+        <div id="loading-screen" class="fixed inset-0 z-50 bg-paper flex flex-col items-center justify-center p-6">
+            <div class="w-12 h-12 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-lg mb-4 animate-pulse">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+            </div>
+            <p class="text-sm font-medium text-stone-500">내 서재를 불러오는 중...</p>
+        </div>
+
+        <!-- =============================================================== -->
+        <!-- 1. 로그인 화면 (Login View) -->
+        <!-- =============================================================== -->
+        <section id="view-login" class="hidden flex-1 flex items-center justify-center p-4 sm:p-6">
+            <div class="w-full max-w-md bg-white rounded-3xl shadow-sm border border-stone-200/80 p-7 sm:p-9 text-center">
+                <div class="w-16 h-16 mx-auto rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-6">
+                    <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+                </div>
+                <h1 class="text-2xl font-bold text-stone-900 tracking-tight mb-2">나만의 비밀 서재</h1>
+                <p class="text-sm text-stone-500 leading-relaxed mb-8">
+                    오직 허가된 내 계정으로만 열람하고 집필할 수 있는<br>개인 소설 보관 및 열람 공간입니다.
+                </p>
+
+                <!-- 허용 이메일 설정 안내 배지 -->
+                <div id="login-email-notice" class="mb-6 p-3.5 rounded-2xl bg-amber-50 border border-amber-200/80 text-left text-xs text-amber-800 leading-relaxed">
+                    <div class="font-semibold mb-1 flex items-center gap-1.5">
+                        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+                        <span>접근 제한 설정 안내</span>
+                    </div>
+                    <p id="login-email-notice-text">코드 상단의 <code class="px-1 py-0.5 bg-amber-100 rounded font-mono">ALLOWED_EMAIL</code>에 본인 구글 이메일을 입력하면 해당 계정 외 모든 접근이 차단됩니다.</p>
+                </div>
+
+                <!-- 구글 로그인 버튼 -->
+                <button id="btn-google-login" class="w-full py-3.5 px-5 rounded-2xl bg-stone-900 hover:bg-stone-800 active:scale-[0.99] text-white font-medium text-sm flex items-center justify-center gap-3 transition shadow-sm mb-3">
+                    <svg class="w-5 h-5" viewBox="0 0 24 24">
+                        <path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27h-11.3v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"/>
+                        <path fill="#34A853" d="M12.255 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96h-3.98v3.09C3.515 21.3 7.565 24 12.255 24z"/>
+                        <path fill="#FBBC05" d="M5.525 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62h-3.98a11.86 11.86 0 000 10.76l3.98-3.09z"/>
+                        <path fill="#EA4335" d="M12.255 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C18.205 1.19 15.495 0 12.255 0c-4.69 0-8.74 2.7-10.71 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"/>
+                    </svg>
+                    <span>Google 계정으로 로그인</span>
+                </button>
+
+                <!-- 미리보기/테스트 세션 입장 버튼 (iFrame 환경에서 팝업이 제한될 경우 즉시 테스트용) -->
+                <button id="btn-test-login" class="w-full py-3 px-5 rounded-2xl bg-stone-100 hover:bg-stone-200/80 text-stone-700 font-medium text-sm transition flex items-center justify-center gap-2">
+                    <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"/></svg>
+                    <span>현재 환경에서 바로 테스트하기</span>
+                </button>
+                <p class="text-[11px] text-stone-400 mt-4">작성한 소설과 삽화는 데이터베이스에 안전하게 보관됩니다.</p>
+            </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- 1-B. 접근 거부 화면 (Unauthorized View) -->
+        <!-- =============================================================== -->
+        <section id="view-unauthorized" class="hidden flex-1 flex items-center justify-center p-4">
+            <div class="w-full max-w-md bg-white rounded-3xl shadow-sm border border-red-100 p-8 text-center">
+                <div class="w-14 h-14 mx-auto rounded-2xl bg-red-50 text-red-500 flex items-center justify-center mb-5">
+                    <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636"/></svg>
+                </div>
+                <h2 class="text-xl font-bold text-stone-900 mb-2">접근 권한이 없습니다</h2>
+                <p class="text-sm text-stone-500 mb-2">현재 로그인된 계정:</p>
+                <p id="unauth-email" class="text-sm font-mono font-semibold text-red-600 bg-red-50 py-2 px-3 rounded-xl mb-6 break-all"></p>
+                <p class="text-xs text-stone-400 mb-6">허용된 소유자 계정으로만 이 서재를 열람할 수 있습니다.</p>
+                <button id="btn-unauth-logout" class="w-full py-3 rounded-2xl bg-stone-900 hover:bg-stone-800 text-white text-sm font-medium transition">
+                    다른 계정으로 로그인
+                </button>
+            </div>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- 2. 내 서재 화면 (Library View) -->
+        <!-- =============================================================== -->
+        <section id="view-library" class="hidden flex-1 flex flex-col">
+            <!-- 상단 헤더 -->
+            <header class="sticky top-0 z-30 bg-paper/90 backdrop-blur-md border-b border-stone-200/70">
+                <div class="max-w-5xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+                    <div class="flex items-center gap-2.5 min-w-0">
+                        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+                        </div>
+                        <div class="truncate">
+                            <h1 class="text-base sm:text-lg font-bold text-stone-900 tracking-tight truncate">내 서재</h1>
+                            <p id="header-user-email" class="text-[11px] text-stone-400 truncate"></p>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2 shrink-0">
+                        <button id="btn-open-install-modal" title="모바일 홈 화면에 앱 추가" class="p-2.5 sm:px-3 sm:py-2.5 rounded-xl bg-white hover:bg-stone-100 border border-stone-200 text-stone-700 text-xs sm:text-sm font-medium flex items-center gap-1.5 transition">
+                            <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                            <span class="hidden md:inline">앱 추가</span>
+                        </button>
+                        <button id="btn-open-backup-modal" title="전체 백업 및 복원" class="px-3 py-2 sm:px-3.5 sm:py-2.5 rounded-xl bg-white hover:bg-stone-100 border border-stone-200 text-stone-700 text-xs sm:text-sm font-medium flex items-center gap-1.5 transition">
+                            <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                            <span class="hidden sm:inline">백업/복원</span>
+                        </button>
+                        <button id="btn-open-new-novel" class="px-3.5 py-2 sm:px-4 sm:py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white text-xs sm:text-sm font-medium flex items-center gap-1.5 shadow-sm transition">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                            <span>새 작품</span>
+                        </button>
+                        <button id="btn-logout" title="로그아웃" class="p-2.5 rounded-xl bg-white hover:bg-stone-100 border border-stone-200 text-stone-500 transition">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"/></svg>
+                        </button>
+                    </div>
+                </div>
+            </header>
+
+            <!-- 검색 및 태그 필터 영역 -->
+            <div class="max-w-5xl w-full mx-auto px-4 sm:px-6 pt-5 pb-2">
+                <div class="relative">
+                    <svg class="w-4 h-4 text-stone-400 absolute left-4 top-1/2 -translate-y-1/2" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                    <input id="library-search" type="text" placeholder="작품 제목, 줄거리, 태그 검색..." class="w-full pl-11 pr-4 py-3 rounded-2xl bg-white border border-stone-200/80 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-400 transition">
+                </div>
+                <div id="library-tag-filters" class="flex items-center gap-2 overflow-x-auto py-3 no-scrollbar"></div>
+            </div>
+
+            <!-- 작품 카드 목록 -->
+            <main class="max-w-5xl w-full mx-auto px-4 sm:px-6 pb-16 flex-1">
+                <div id="novel-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4 sm:gap-5"></div>
+
+                <!-- 빈 서재 안내 -->
+                <div id="library-empty" class="hidden text-center py-20 px-4">
+                    <div class="w-16 h-16 mx-auto rounded-3xl bg-stone-100 text-stone-400 flex items-center justify-center mb-4">
+                        <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>
+                    </div>
+                    <h3 class="text-base font-semibold text-stone-700 mb-1">아직 등록된 작품이 없습니다</h3>
+                    <p class="text-sm text-stone-400 mb-6">첫 번째 소설을 만들고 이야기를 기록해 보세요.</p>
+                    <button id="btn-empty-new-novel" class="px-5 py-3 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium shadow-sm transition">
+                        + 첫 작품 추가하기
+                    </button>
+                </div>
+            </main>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- 3. 작품 상세 & 회차 목록 화면 (Novel Detail View) -->
+        <!-- =============================================================== -->
+        <section id="view-novel" class="hidden flex-1 flex flex-col">
+            <header class="sticky top-0 z-30 bg-paper/90 backdrop-blur-md border-b border-stone-200/70">
+                <div class="max-w-4xl mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-2">
+                    <button id="btn-back-to-library" class="p-2 -ml-2 rounded-xl hover:bg-stone-200/60 text-stone-700 flex items-center gap-1.5 text-sm font-medium transition">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                        <span>서재</span>
+                    </button>
+                    <div class="flex items-center gap-1.5">
+                        <button id="btn-export-novel-txt" title="작품 전체 .txt 백업" class="px-3 py-2 rounded-xl bg-white hover:bg-stone-100 border border-stone-200 text-stone-700 text-xs font-medium flex items-center gap-1.5 transition">
+                            <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                            <span class="hidden sm:inline">.txt 백업</span>
+                            <span class="sm:hidden">.txt</span>
+                        </button>
+                        <button id="btn-export-novel-html" title="작품 전체 .html 소장본 백업 (삽화 포함)" class="px-3 py-2 rounded-xl bg-white hover:bg-stone-100 border border-stone-200 text-stone-700 text-xs font-medium flex items-center gap-1.5 transition">
+                            <svg class="w-4 h-4 text-emerald-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+                            <span class="hidden sm:inline">.html 백업</span>
+                            <span class="sm:hidden">.html</span>
+                        </button>
+                        <button id="btn-edit-novel-meta" title="작품 정보 수정" class="p-2 rounded-xl bg-white hover:bg-stone-100 border border-stone-200 text-stone-600 transition">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                        </button>
+                        <button id="btn-delete-novel" title="작품 삭제" class="p-2 rounded-xl bg-white hover:bg-red-50 border border-stone-200 hover:border-red-200 text-stone-500 hover:text-red-600 transition">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                        </button>
+                    </div>
+                </div>
+            </header>
+
+            <main class="max-w-4xl w-full mx-auto px-4 sm:px-6 py-6 pb-20 flex-1">
+                <!-- 작품 정보 헤더 카드 -->
+                <div class="bg-white rounded-3xl border border-stone-200/80 p-5 sm:p-7 shadow-sm mb-6">
+                    <div class="flex flex-col sm:flex-row gap-5 sm:gap-7">
+                        <!-- 표지 -->
+                        <div id="detail-cover-wrap" class="w-28 h-40 sm:w-36 sm:h-52 rounded-2xl overflow-hidden bg-stone-100 shrink-0 mx-auto sm:mx-0 shadow-sm border border-stone-200/60 flex items-center justify-center">
+                        </div>
+                        <!-- 정보 -->
+                        <div class="flex-1 min-w-0 text-center sm:text-left">
+                            <div id="detail-tags" class="flex flex-wrap justify-center sm:justify-start gap-1.5 mb-2.5"></div>
+                            <h2 id="detail-title" class="text-xl sm:text-2xl font-bold text-stone-900 mb-3 break-words"></h2>
+                            <p id="detail-synopsis" class="text-sm text-stone-600 leading-relaxed whitespace-pre-wrap mb-5"></p>
+                            <div class="flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
+                                <button id="btn-new-episode" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-medium flex items-center gap-2 shadow-sm transition">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                                    <span>새 회차 쓰기</span>
+                                </button>
+                                <button id="btn-read-first" class="hidden px-4 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-800 text-sm font-medium transition">
+                                    첫 화부터 읽기
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- 회차 목록 헤더 -->
+                <div class="flex items-center justify-between mb-3 px-1">
+                    <h3 class="text-sm font-bold text-stone-700">회차 목록 <span id="detail-ep-count" class="text-indigo-600 ml-1">0</span></h3>
+                    <button id="btn-toggle-ep-sort" class="text-xs font-medium text-stone-500 hover:text-stone-800 flex items-center gap-1 py-1 px-2 rounded-lg hover:bg-stone-200/50 transition">
+                        <span id="ep-sort-label">1화부터 보기</span>
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 0L3 8m4-4l4 4m6 0v12m0 0l4-4m-4 4l-4-4"/></svg>
+                    </button>
+                </div>
+
+                <!-- 회차 리스트 -->
+                <div id="episode-list" class="space-y-2.5"></div>
+
+                <!-- 빈 회차 안내 -->
+                <div id="episode-empty" class="hidden bg-white rounded-3xl border border-dashed border-stone-300 py-14 px-4 text-center">
+                    <p class="text-sm text-stone-500 mb-4">아직 작성된 회차가 없습니다.</p>
+                    <button id="btn-empty-new-episode" class="px-4 py-2.5 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 text-sm font-medium transition">
+                        + 1화 집필 시작하기
+                    </button>
+                </div>
+            </main>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- 4. 에디터 화면 (Episode Editor View) -->
+        <!-- =============================================================== -->
+        <section id="view-editor" class="hidden flex-1 flex flex-col bg-white">
+            <!-- 에디터 상단 툴바 -->
+            <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-stone-200">
+                <div class="max-w-3xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2">
+                    <button id="btn-editor-cancel" class="p-2 -ml-1 rounded-xl hover:bg-stone-100 text-stone-600 flex items-center gap-1 text-sm font-medium transition">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                        <span class="hidden sm:inline">목록</span>
+                    </button>
+
+                    <div class="flex items-center gap-2 text-xs text-stone-400">
+                        <span id="editor-char-count" class="font-medium text-stone-500">0자</span>
+                        <span id="editor-save-status" class="hidden sm:inline text-emerald-600"></span>
+                    </div>
+
+                    <div class="flex items-center gap-2">
+                        <!-- 삽화 추가 버튼 -->
+                        <button id="btn-insert-illustration" type="button" class="px-3 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs sm:text-sm font-medium flex items-center gap-1.5 transition" title="현재 커서 위치에 삽화 추가">
+                            <svg class="w-4 h-4 text-indigo-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                            <span>삽화 추가</span>
+                        </button>
+                        <input id="illustration-file-input" type="file" accept="image/jpeg,image/png,image/webp" class="hidden">
+
+                        <!-- 저장 버튼 -->
+                        <button id="btn-save-episode" type="button" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition">
+                            저장
+                        </button>
+                    </div>
+                </div>
+            </header>
+
+            <!-- 에디터 작성 영역 -->
+            <main class="max-w-3xl w-full mx-auto px-4 sm:px-6 py-6 pb-32 flex-1">
+                <!-- 회차 번호 & 제목 -->
+                <div class="flex items-center gap-3 mb-6 pb-4 border-b border-stone-100">
+                    <div class="flex items-center bg-stone-100 rounded-xl px-3 py-2 shrink-0">
+                        <input id="editor-ep-number" type="number" min="1" value="1" class="w-12 bg-transparent text-center font-bold text-stone-800 text-sm focus:outline-none">
+                        <span class="text-xs font-medium text-stone-500">화</span>
+                    </div>
+                    <input id="editor-ep-title" type="text" placeholder="회차 제목을 입력하세요..." class="flex-1 text-lg sm:text-xl font-bold text-stone-900 placeholder:text-stone-300 focus:outline-none bg-transparent min-w-0">
+                </div>
+
+                <!-- 도움말 팁 -->
+                <div class="mb-4 px-3.5 py-2.5 rounded-xl bg-indigo-50/60 text-indigo-800/80 text-xs flex items-center gap-2">
+                    <svg class="w-4 h-4 shrink-0 text-indigo-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    <span>본문에서 원하는 위치에 커서를 두고 상단 <strong>[삽화 추가]</strong>를 누르면 가로 800px 이하 저용량(WebP/JPEG)으로 자동 압축되어 삽입됩니다.</span>
+                </div>
+
+                <!-- 블록 기반 본문 + 삽화 에디터 컨테이너 -->
+                <div id="editor-blocks-container" class="space-y-4"></div>
+            </main>
+        </section>
+
+        <!-- =============================================================== -->
+        <!-- 5. 소설 뷰어 화면 (Novel Viewer View) -->
+        <!-- =============================================================== -->
+        <section id="view-viewer" class="hidden flex-1 flex flex-col viewer-light transition-colors duration-300">
+            <!-- 뷰어 상단 바 -->
+            <header id="viewer-header" class="sticky top-0 z-30 border-b border-black/10 backdrop-blur-md transition-colors duration-300">
+                <div class="max-w-3xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-2">
+                    <button id="btn-viewer-back" class="p-2 -ml-1 rounded-xl hover:bg-black/5 flex items-center gap-1 text-sm font-medium transition">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                        <span class="hidden sm:inline">목록</span>
+                    </button>
+
+                    <div class="text-center min-w-0 flex-1 px-2">
+                        <p id="viewer-novel-title" class="text-[11px] opacity-60 truncate"></p>
+                        <h2 id="viewer-ep-title" class="text-sm font-bold truncate"></h2>
+                    </div>
+
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button id="btn-viewer-export-txt" title="이 회차 .txt 다운로드" class="p-2 rounded-xl hover:bg-black/5 transition">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                        </button>
+                        <button id="btn-viewer-edit" title="이 회차 수정" class="p-2 rounded-xl hover:bg-black/5 transition">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                        </button>
+                        <button id="btn-toggle-viewer-settings" title="보기 설정" class="px-2.5 py-1.5 rounded-xl hover:bg-black/5 font-serif font-bold text-sm border border-current/20 transition">
+                            Aa
+                        </button>
+                    </div>
+                </div>
+
+                <!-- 뷰어 설정 패널 (글자 크기, 줄 간격, 배경색, 글꼴) -->
+                <div id="viewer-settings-panel" class="hidden border-t border-black/10 px-4 py-4">
+                    <div class="max-w-xl mx-auto space-y-4 text-sm">
+                        <!-- 배경 테마 -->
+                        <div class="flex items-center justify-between gap-4">
+                            <span class="text-xs font-semibold opacity-70 w-16">배경색</span>
+                            <div class="flex-1 grid grid-cols-3 gap-2">
+                                <button data-theme="light" class="viewer-theme-btn py-2 rounded-xl border border-stone-300 bg-white text-stone-800 text-xs font-medium">흰색</button>
+                                <button data-theme="sepia" class="viewer-theme-btn py-2 rounded-xl border border-amber-300 bg-[#F5EFE0] text-[#3A3025] text-xs font-medium">미색</button>
+                                <button data-theme="dark" class="viewer-theme-btn py-2 rounded-xl border border-stone-700 bg-[#161618] text-stone-200 text-xs font-medium">다크</button>
+                            </div>
+                        </div>
+
+                        <!-- 글꼴 -->
+                        <div class="flex items-center justify-between gap-4">
+                            <span class="text-xs font-semibold opacity-70 w-16">글꼴</span>
+                            <div class="flex-1 grid grid-cols-2 gap-2">
+                                <button data-font="serif" class="viewer-font-btn py-2 rounded-xl border border-current/20 font-serif text-xs">명조체 (바탕)</button>
+                                <button data-font="sans" class="viewer-font-btn py-2 rounded-xl border border-current/20 font-sans text-xs">고딕체 (산세리프)</button>
+                            </div>
+                        </div>
+
+                        <!-- 글자 크기 -->
+                        <div class="flex items-center justify-between gap-4">
+                            <span class="text-xs font-semibold opacity-70 w-16">글자 크기</span>
+                            <div class="flex-1 flex items-center gap-3">
+                                <button id="btn-font-dec" class="w-9 h-9 rounded-xl border border-current/20 flex items-center justify-center font-bold hover:bg-black/5">-</button>
+                                <input id="range-font-size" type="range" min="14" max="26" step="1" value="18" class="flex-1 accent-indigo-600">
+                                <button id="btn-font-inc" class="w-9 h-9 rounded-xl border border-current/20 flex items-center justify-center font-bold hover:bg-black/5">+</button>
+                                <span id="label-font-size" class="text-xs font-mono w-10 text-right opacity-75">18px</span>
+                            </div>
+                        </div>
+
+                        <!-- 줄 간격 -->
+                        <div class="flex items-center justify-between gap-4">
+                            <span class="text-xs font-semibold opacity-70 w-16">줄 간격</span>
+                            <div class="flex-1 flex items-center gap-3">
+                                <input id="range-line-height" type="range" min="1.5" max="2.4" step="0.1" value="1.9" class="flex-1 accent-indigo-600">
+                                <span id="label-line-height" class="text-xs font-mono w-10 text-right opacity-75">1.9</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </header>
+
+            <!-- 뷰어 본문 영역 -->
+            <article class="max-w-2xl w-full mx-auto px-5 sm:px-8 py-10 sm:py-14 flex-1">
+                <header class="mb-10 pb-6 border-b border-current/10">
+                    <p id="viewer-body-ep-num" class="text-xs font-semibold uppercase tracking-widest opacity-50 mb-2"></p>
+                    <h1 id="viewer-body-ep-title" class="text-2xl sm:text-3xl font-bold leading-snug"></h1>
+                </header>
+
+                <!-- 렌더링되는 소설 본문 + 삽화 -->
+                <div id="viewer-content" class="space-y-6"></div>
+
+                <!-- 하단 이전화 / 다음화 내비게이션 -->
+                <nav class="mt-16 pt-8 border-t border-current/15 flex items-center justify-between gap-3">
+                    <button id="btn-prev-ep" class="flex-1 py-3.5 px-4 rounded-2xl border border-current/20 hover:bg-black/5 disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center gap-2 text-sm font-medium transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                        <span>이전화</span>
+                    </button>
+                    <button id="btn-viewer-list-bottom" class="py-3.5 px-4 rounded-2xl border border-current/20 hover:bg-black/5 text-sm font-medium transition">
+                        목록
+                    </button>
+                    <button id="btn-next-ep" class="flex-1 py-3.5 px-4 rounded-2xl border border-current/20 hover:bg-black/5 disabled:opacity-30 disabled:pointer-events-none flex items-center justify-center gap-2 text-sm font-medium transition">
+                        <span>다음화</span>
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                    </button>
+                </nav>
+            </article>
+        </section>
+
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- 모달 1: 새 작품 추가 / 작품 정보 수정 모달 -->
+    <!-- =================================================================== -->
+    <div id="modal-novel" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="w-full max-w-lg bg-white rounded-t-3xl sm:rounded-3xl shadow-xl max-h-[90vh] overflow-y-auto p-6 sm:p-7">
+            <div class="flex items-center justify-between mb-5">
+                <h3 id="modal-novel-heading" class="text-lg font-bold text-stone-900">새 작품 추가</h3>
+                <button id="btn-close-novel-modal" type="button" class="p-2 rounded-xl hover:bg-stone-100 text-stone-400">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <form id="form-novel" class="space-y-4">
+                <!-- 표지 업로드 -->
+                <div class="flex items-center gap-4">
+                    <div id="novel-cover-preview" class="w-20 h-28 rounded-2xl bg-stone-100 border border-stone-200 overflow-hidden flex items-center justify-center text-stone-300 shrink-0">
+                        <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                    </div>
+                    <div class="flex-1 space-y-2">
+                        <label class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-xs font-medium cursor-pointer transition">
+                            <span>표지 이미지 선택</span>
+                            <input id="input-novel-cover" type="file" accept="image/jpeg,image/png,image/webp" class="hidden">
+                        </label>
+                        <button id="btn-remove-cover" type="button" class="hidden ml-1.5 px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-xs font-medium transition">
+                            표지 제거
+                        </button>
+                        <p class="text-[11px] text-stone-400">JPG, PNG, WebP 지원 · 자동 최적화 저장</p>
+                    </div>
+                </div>
+
+                <!-- 제목 -->
+                <div>
+                    <label for="input-novel-title" class="block text-xs font-semibold text-stone-600 mb-1.5">작품 제목 *</label>
+                    <input id="input-novel-title" type="text" required placeholder="작품 제목을 입력하세요" class="w-full px-4 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:bg-white focus:border-indigo-400 transition">
+                </div>
+
+                <!-- 줄거리 -->
+                <div>
+                    <label for="input-novel-synopsis" class="block text-xs font-semibold text-stone-600 mb-1.5">줄거리</label>
+                    <textarea id="input-novel-synopsis" rows="3" placeholder="작품의 짧은 줄거리나 메모를 입력하세요" class="w-full px-4 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:bg-white focus:border-indigo-400 transition resize-none"></textarea>
+                </div>
+
+                <!-- 태그 -->
+                <div>
+                    <label for="input-novel-tags" class="block text-xs font-semibold text-stone-600 mb-1.5">태그 (쉼표로 구분)</label>
+                    <input id="input-novel-tags" type="text" placeholder="예: 판타지, 로맨스, 단편" class="w-full px-4 py-2.5 rounded-xl bg-stone-50 border border-stone-200 text-sm focus:outline-none focus:bg-white focus:border-indigo-400 transition">
+                </div>
+
+                <div class="flex items-center gap-2.5 pt-2">
+                    <button id="btn-cancel-novel-modal" type="button" class="flex-1 py-3 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-sm font-medium transition">
+                        취소
+                    </button>
+                    <button type="submit" class="flex-1 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition">
+                        저장하기
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- 모달 2: 확인 다이얼로그 (삭제 / 불러오기 확인) -->
+    <!-- =================================================================== -->
+    <div id="modal-confirm" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="w-full max-w-sm bg-white rounded-3xl shadow-xl p-6 text-center">
+            <h3 id="confirm-title" class="text-base font-bold text-stone-900 mb-2">확인</h3>
+            <p id="confirm-message" class="text-sm text-stone-500 whitespace-pre-line leading-relaxed mb-6"></p>
+            <div class="flex items-center gap-2.5">
+                <button id="btn-confirm-cancel" type="button" class="flex-1 py-2.5 rounded-xl bg-stone-100 hover:bg-stone-200 text-stone-700 text-sm font-medium transition">
+                    취소
+                </button>
+                <button id="btn-confirm-ok" type="button" class="flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-semibold transition">
+                    확인
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- 모달 3: 삽화 전체 화면 확대 라이트박스 -->
+    <!-- =================================================================== -->
+    <div id="modal-lightbox" class="hidden fixed inset-0 z-50 bg-black/90 backdrop-blur-sm flex flex-col items-center justify-center p-4">
+        <button id="btn-close-lightbox" type="button" aria-label="닫기" class="fixed top-4 right-4 z-10 w-10 h-10 rounded-full bg-white/15 hover:bg-white/25 text-white flex items-center justify-center transition">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+        <div class="max-w-full max-h-[82vh] overflow-auto flex items-center justify-center">
+            <img id="lightbox-img" src="" alt="확대 삽화" class="lightbox-img max-w-full max-h-[80vh] object-contain rounded-xl shadow-2xl">
+        </div>
+        <p id="lightbox-caption" class="mt-4 text-xs sm:text-sm text-white/80 text-center max-w-xl px-4"></p>
+        <p class="mt-1 text-[11px] text-white/40">이미지를 클릭하면 확대/축소됩니다</p>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- 모달 4: 전체 백업(.json / .html) 및 불러오기 모달 -->
+    <!-- =================================================================== -->
+    <div id="modal-backup" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl shadow-xl max-h-[90vh] overflow-y-auto p-6 sm:p-7">
+            <div class="flex items-center justify-between mb-5">
+                <h3 class="text-lg font-bold text-stone-900">서재 전체 백업 및 복원</h3>
+                <button id="btn-close-backup-modal" type="button" class="p-2 rounded-xl hover:bg-stone-100 text-stone-400">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <!-- 진행 상태 표시 -->
+            <div id="backup-status-box" class="hidden mb-4 p-3 rounded-2xl bg-indigo-50 text-indigo-700 text-xs font-medium flex items-center gap-2">
+                <svg class="w-4 h-4 animate-spin shrink-0" fill="none" viewBox="0 0 24 24">
+                    <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                    <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+                </svg>
+                <span id="backup-status-text">처리 중...</span>
+            </div>
+
+            <div class="space-y-3">
+                <button id="btn-backup-all-json" type="button" class="w-full p-4 rounded-2xl border border-stone-200 hover:border-indigo-300 hover:bg-indigo-50/40 text-left transition flex items-start gap-3.5">
+                    <div class="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                    </div>
+                    <div>
+                        <div class="text-sm font-bold text-stone-900">전체 백업 다운로드 (.json)</div>
+                        <p class="text-xs text-stone-500 mt-0.5">모든 작품, 회차, 표지, 삽화를 복원 가능한 파일로 저장합니다.</p>
+                    </div>
+                </button>
+
+                <button id="btn-backup-all-html" type="button" class="w-full p-4 rounded-2xl border border-stone-200 hover:border-emerald-300 hover:bg-emerald-50/40 text-left transition flex items-start gap-3.5">
+                    <div class="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+                    </div>
+                    <div>
+                        <div class="text-sm font-bold text-stone-900">오프라인 소장본 다운로드 (.html)</div>
+                        <p class="text-xs text-stone-500 mt-0.5">인터넷 없이도 브라우저에서 바로 읽을 수 있는 삽화 포함 책자 파일입니다.</p>
+                    </div>
+                </button>
+
+                <div class="pt-2 border-t border-stone-100">
+                    <button id="btn-restore-json" type="button" class="w-full p-4 rounded-2xl border border-dashed border-stone-300 hover:border-indigo-400 hover:bg-stone-50 text-left transition flex items-start gap-3.5">
+                        <div class="w-10 h-10 rounded-xl bg-stone-100 text-stone-700 flex items-center justify-center shrink-0">
+                            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                        </div>
+                        <div>
+                            <div class="text-sm font-bold text-stone-900">백업 파일 불러오기 (.json)</div>
+                            <p class="text-xs text-stone-500 mt-0.5">저장해둔 .json 백업 파일을 선택해 작품과 삽화를 서재로 복원합니다.</p>
+                        </div>
+                    </button>
+                    <input id="input-restore-json" type="file" accept=".json,application/json" class="hidden">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- 모달 5: 모바일 홈 화면에 앱 추가 안내 모달 -->
+    <!-- =================================================================== -->
+    <div id="modal-install" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+        <div class="w-full max-w-md bg-white rounded-t-3xl sm:rounded-3xl shadow-xl max-h-[90vh] overflow-y-auto p-6 sm:p-7">
+            <div class="flex items-center justify-between mb-5">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shadow-xs">
+                        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 18h.01M8 21h8a2 2 0 002-2V5a2 2 0 00-2-2H8a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+                    </div>
+                    <h3 class="text-lg font-bold text-stone-900">홈 화면에 앱으로 추가</h3>
+                </div>
+                <button id="btn-close-install-modal" class="p-2 rounded-xl hover:bg-stone-100 text-stone-400">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <p class="text-xs sm:text-sm text-stone-500 leading-relaxed mb-5">
+                스마트폰 홈 화면에 추가해 두면 주소창 없이 일반 소설 앱처럼 전체 화면으로 쾌적하게 열람하고 집필할 수 있습니다.
+            </p>
+
+            <!-- 브라우저 기본 설치 프롬프트 지원 시 표시되는 원클릭 버튼 -->
+            <button id="btn-trigger-pwa-install" type="button" class="hidden w-full mb-5 py-3.5 px-4 rounded-2xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm flex items-center justify-center gap-2 transition">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                <span>지금 홈 화면에 바로 설치하기</span>
+            </button>
+
+            <div class="space-y-3.5">
+                <!-- 아이폰 (Safari) 안내 -->
+                <div class="p-4 rounded-2xl bg-stone-50 border border-stone-200/80">
+                    <h4 class="text-xs font-bold text-stone-800 mb-2 flex items-center gap-1.5">
+                        <span class="px-1.5 py-0.5 rounded-md bg-stone-200 text-stone-700 text-[10px]">iOS</span>
+                        아이폰 / 아이패드 (Safari)
+                    </h4>
+                    <ol class="text-xs text-stone-600 space-y-1.5 list-decimal list-inside leading-relaxed">
+                        <li>Safari 브라우저 하단 중앙의 <strong>공유 버튼(□↑)</strong>을 누릅니다.</li>
+                        <li>메뉴를 아래로 내려 <strong>[홈 화면에 추가]</strong>를 선택합니다.</li>
+                        <li>오른쪽 상단의 <strong>[추가]</strong>를 누르면 홈 화면에 아이콘이 생성됩니다.</li>
+                    </ol>
+                </div>
+
+                <!-- 안드로이드 (Chrome / 삼성 인터넷) 안내 -->
+                <div class="p-4 rounded-2xl bg-stone-50 border border-stone-200/80">
+                    <h4 class="text-xs font-bold text-stone-800 mb-2 flex items-center gap-1.5">
+                        <span class="px-1.5 py-0.5 rounded-md bg-emerald-100 text-emerald-700 text-[10px]">Android</span>
+                        안드로이드 (Chrome / 삼성 인터넷)
+                    </h4>
+                    <ol class="text-xs text-stone-600 space-y-1.5 list-decimal list-inside leading-relaxed">
+                        <li>브라우저 우측 상단 <strong>메뉴(⋮)</strong> 또는 하단 메뉴(≡)를 누릅니다.</li>
+                        <li><strong>[홈 화면에 추가]</strong> 또는 <strong>[앱 설치]</strong>를 선택합니다.</li>
+                        <li>확인 창에서 <strong>[추가 / 설치]</strong>를 누르면 완료됩니다.</li>
+                    </ol>
+                </div>
+            </div>
+
+            <p class="mt-4 text-[11px] text-stone-400 leading-relaxed">
+                * 실제 스마트폰 홈 화면 추가는 이 HTML 파일을 Firebase Hosting, GitHub Pages, Vercel 등 HTTPS 주소로 배포한 뒤 모바일 브라우저에서 접속했을 때 정상 동작합니다.
+            </p>
+        </div>
+    </div>
+
+    <!-- 토스트 알림 컨테이너 -->
+    <div id="toast-container" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 pointer-events-none"></div>
+
+    <!-- =================================================================== -->
+    <!-- 메인 애플리케이션 스크립트 (Firebase Auth + Firestore + Storage) -->
+    <!-- =================================================================== -->
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import {
+            getAuth,
+            GoogleAuthProvider,
+            signInWithPopup,
+            signInWithCustomToken,
+            signInAnonymously,
+            signOut,
+            onAuthStateChanged
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import {
+            getFirestore,
+            doc,
+            getDoc,
+            setDoc,
+            addDoc,
+            updateDoc,
+            deleteDoc,
+            onSnapshot,
+            collection
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+        import {
+            getStorage,
+            ref as storageRef,
+            uploadBytes,
+            getDownloadURL
+        } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-storage.js";
+
+        // =====================================================================
+        // 0. 설정 및 Firebase 초기화
+        // =====================================================================
+        // 본인 구글 이메일을 입력하면 해당 계정으로 로그인했을 때만 접근이 허용됩니다.
+        const ALLOWED_EMAIL = "gjdmswo@gmail.com";
+
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'my-novel-archive';
+        const firebaseConfig = typeof __firebase_config !== 'undefined'
+            ? JSON.parse(__firebase_config)
+            : {
+                apiKey: "AIzaSyA1WleWl7O7JSDpuWEzoA4kRzANbakBdI8",
+                authDomain: "my-novel-archive.firebaseapp.com",
+                projectId:  "my-novel-archive",
+                storageBucket: "my-novel-archive.firebasestorage.app",
+                messagingSenderId: "574330747404",
+                appId: "1:574330747404:web:4cb1aaa0275b8a5ce1cc29"
+
+            };
+
+        const app = initializeApp(firebaseConfig);
+        const auth = getAuth(app);
+        const db = getFirestore(app);
+        let storage = null;
+        try {
+            if (firebaseConfig.storageBucket && !firebaseConfig.storageBucket.includes('YOUR_')) {
+                storage = getStorage(app);
+            }
+        } catch (e) {
+            storage = null;
+        }
+
+        // =====================================================================
+        // 1. 애플리케이션 상태 (In-Memory State)
+        // =====================================================================
+        const state = {
+            user: null,
+            isAuthorized: false,
+            isTestSession: false,
+            novels: [],
+            episodes: [],
+            selectedNovelId: null,
+            selectedEpisodeId: null,
+            editingNovelId: null,
+            editingEpisodeId: null,
+            editorBlocks: [],
+            lastCursor: { blockId: null, pos: 0 },
+            searchQuery: '',
+            selectedTag: '',
+            episodeSortAsc: true,
+            pendingCover: null, // { url, mediaId, previewSrc }
+            mediaCache: new Map(),
+            unsubNovels: null,
+            unsubEpisodes: null,
+            viewerSettings: {
+                theme: 'light', // light | sepia | dark
+                font: 'serif',  // serif | sans
+                fontSize: 18,
+                lineHeight: 1.9
+            }
+        };
+
+        // =====================================================================
+        // 2. 공통 유틸리티 (토스트, 확인 모달, 포맷, 이스케이프)
+        // =====================================================================
+        function generateId() {
+            return (typeof crypto !== 'undefined' && crypto.randomUUID)
+                ? crypto.randomUUID()
+                : 'id_' + Date.now() + '_' + Math.random().toString(36).slice(2, 9);
+        }
+
+        function escapeHtml(str) {
+            return String(str || '')
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function formatDate(ts) {
+            if (!ts) return '';
+            const d = new Date(ts);
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            const day = String(d.getDate()).padStart(2, '0');
+            return `${y}.${m}.${day}`;
+        }
+
+        function formatFileSize(bytes) {
+            if (!bytes || bytes < 1024) return `${bytes || 0}B`;
+            if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)}KB`;
+            return `${(bytes / (1024 * 1024)).toFixed(2)}MB`;
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            const bg = type === 'error'
+                ? 'bg-red-600 text-white'
+                : type === 'success'
+                    ? 'bg-stone-900 text-white'
+                    : 'bg-stone-800 text-white';
+            toast.className = `toast-enter px-4 py-2.5 rounded-2xl shadow-lg text-xs sm:text-sm font-medium ${bg} mb-2 text-center max-w-[90vw]`;
+            toast.textContent = message;
+            container.innerHTML = '';
+            container.appendChild(toast);
+            setTimeout(() => {
+                if (toast.parentNode) toast.remove();
+            }, 3000);
+        }
+
+        function showConfirm(title, message, okText = '삭제', isDanger = true) {
+            return new Promise((resolve) => {
+                const modal = document.getElementById('modal-confirm');
+                const okBtn = document.getElementById('btn-confirm-ok');
+                const cancelBtn = document.getElementById('btn-confirm-cancel');
+
+                document.getElementById('confirm-title').textContent = title;
+                document.getElementById('confirm-message').textContent = message;
+                okBtn.textContent = okText;
+                okBtn.className = isDanger
+                    ? 'flex-1 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-semibold transition'
+                    : 'flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition';
+
+                modal.classList.remove('hidden');
+
+                const cleanup = (result) => {
+                    modal.classList.add('hidden');
+                    okBtn.onclick = null;
+                    cancelBtn.onclick = null;
+                    resolve(result);
+                };
+
+                okBtn.onclick = () => cleanup(true);
+                cancelBtn.onclick = () => cleanup(false);
+            });
+        }
+
+        function showView(viewId) {
+            ['loading-screen', 'view-login', 'view-unauthorized', 'view-library', 'view-novel', 'view-editor', 'view-viewer']
+                .forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el) el.classList.toggle('hidden', id !== viewId);
+                });
+            window.scrollTo({ top: 0, behavior: 'instant' });
+        }
+
+        // =====================================================================
+        // 3. 이미지 자동 압축 (가로 800px 이하, 저용량 WebP / JPEG) 및 저장
+        // =====================================================================
+        let _webpSupported = null;
+        function supportsWebP() {
+            if (_webpSupported !== null) return _webpSupported;
+            try {
+                const c = document.createElement('canvas');
+                c.width = 1;
+                c.height = 1;
+                _webpSupported = c.toDataURL('image/webp').startsWith('data:image/webp');
+            } catch {
+                _webpSupported = false;
+            }
+            return _webpSupported;
+        }
+
+        function blobToDataUrl(blob) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = reject;
+                reader.readAsDataURL(blob);
+            });
+        }
+
+        /**
+         * 이미지를 가로 maxWidth(기본 800px) 이하로 리사이징하고,
+         * WebP(미지원 시 JPEG) 포맷으로 목표 용량 이하가 되도록 자동 압축합니다.
+         */
+        async function compressImage(file, options = {}) {
+            const {
+                maxWidth = 800,
+                maxHeight = 1600,
+                targetMaxBytes = 180 * 1024, // 목표 최대 용량: 약 180KB
+                initialQuality = 0.78,
+                minQuality = 0.52
+            } = options;
+
+            const objectUrl = URL.createObjectURL(file);
+            try {
+                const img = await new Promise((resolve, reject) => {
+                    const el = new Image();
+                    el.onload = () => resolve(el);
+                    el.onerror = () => reject(new Error('이미지를 불러올 수 없습니다.'));
+                    el.src = objectUrl;
+                });
+
+                // 비율을 유지하면서 가로 maxWidth(800px) 이하, 세로 maxHeight 이하로 계산 (업스케일 방지)
+                let width = img.naturalWidth || img.width;
+                let height = img.naturalHeight || img.height;
+
+                if (width > maxWidth) {
+                    height = Math.round(height * (maxWidth / width));
+                    width = maxWidth;
+                }
+                if (height > maxHeight) {
+                    width = Math.round(width * (maxHeight / height));
+                    height = maxHeight;
+                }
+
+                const canvas = document.createElement('canvas');
+                canvas.width = Math.max(1, width);
+                canvas.height = Math.max(1, height);
+                const ctx = canvas.getContext('2d');
+
+                // 투명 배경(PNG 등)이 JPEG로 변환될 때 검게 변하지 않도록 흰색 배경 채움
+                const useWebP = supportsWebP();
+                const mimeType = useWebP ? 'image/webp' : 'image/jpeg';
+                const ext = useWebP ? 'webp' : 'jpg';
+
+                if (!useWebP) {
+                    ctx.fillStyle = '#FFFFFF';
+                    ctx.fillRect(0, 0, canvas.width, canvas.height);
+                }
+                ctx.imageSmoothingEnabled = true;
+                ctx.imageSmoothingQuality = 'high';
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+                // 목표 용량 이하가 될 때까지 화질을 단계적으로 조절
+                let quality = initialQuality;
+                let blob = await new Promise(res => canvas.toBlob(res, mimeType, quality));
+
+                while (blob && blob.size > targetMaxBytes && quality > minQuality) {
+                    quality = Math.max(minQuality, Number((quality - 0.08).toFixed(2)));
+                    const nextBlob = await new Promise(res => canvas.toBlob(res, mimeType, quality));
+                    if (!nextBlob || nextBlob.size >= blob.size) break;
+                    blob = nextBlob;
+                }
+
+                if (!blob) {
+                    throw new Error('이미지 압축 변환에 실패했습니다.');
+                }
+
+                const dataUrl = await blobToDataUrl(blob);
+                return {
+                    blob,
+                    dataUrl,
+                    width: canvas.width,
+                    height: canvas.height,
+                    mimeType,
+                    ext,
+                    formatLabel: useWebP ? 'WebP' : 'JPEG',
+                    originalSize: file.size,
+                    compressedSize: blob.size
+                };
+            } finally {
+                URL.revokeObjectURL(objectUrl);
+            }
+        }
+
+        /**
+         * 압축된 이미지를 Firebase Storage(우선) 또는 Firestore 전용 media 컬렉션에 분리 저장합니다.
+         */
+        async function uploadCompressedImage(file, category = 'illustration') {
+            if (!state.user) throw new Error('로그인이 필요합니다.');
+
+            const isCover = category === 'cover';
+            const compressed = await compressImage(file, {
+                maxWidth: isCover ? 600 : 800,
+                maxHeight: isCover ? 900 : 1600,
+                targetMaxBytes: isCover ? 120 * 1024 : 180 * 1024,
+                initialQuality: 0.78,
+                minQuality: 0.52
+            });
+
+            const uid = state.user.uid;
+
+            // 1순위: Firebase Storage 업로드 시도
+            if (storage) {
+                try {
+                    const filePath = `artifacts/${appId}/users/${uid}/${category}/${Date.now()}_${generateId()}.${compressed.ext}`;
+                    const fileRef = storageRef(storage, filePath);
+                    await uploadBytes(fileRef, compressed.blob, { contentType: compressed.mimeType });
+                    const downloadUrl = await getDownloadURL(fileRef);
+                    return {
+                        url: downloadUrl,
+                        mediaId: '',
+                        previewSrc: downloadUrl,
+                        info: compressed
+                    };
+                } catch (storageErr) {
+                    console.warn('Firebase Storage 업로드 불가, Firestore 미디어 저장소로 전환:', storageErr.message);
+                }
+            }
+
+            // 2순위: Firestore 분리 미디어 컬렉션 저장 (본문 문서 용량 보호)
+            const mediaRef = await addDoc(collection(db, 'artifacts', appId, 'users', uid, 'media'), {
+                dataUrl: compressed.dataUrl,
+                mimeType: compressed.mimeType,
+                width: compressed.width,
+                height: compressed.height,
+                size: compressed.compressedSize,
+                category,
+                createdAt: Date.now()
+            });
+            state.mediaCache.set(mediaRef.id, compressed.dataUrl);
+
+            return {
+                url: '',
+                mediaId: mediaRef.id,
+                previewSrc: compressed.dataUrl,
+                info: compressed
+            };
+        }
+
+        /**
+         * 저장된 이미지(URL 또는 mediaId)를 실제 표시 가능한 src로 변환합니다.
+         */
+        async function resolveImageSrc(url, mediaId) {
+            if (url) return url;
+            if (!mediaId || !state.user) return '';
+            if (state.mediaCache.has(mediaId)) return state.mediaCache.get(mediaId);
+
+            try {
+                const snap = await getDoc(doc(db, 'artifacts', appId, 'users', state.user.uid, 'media', mediaId));
+                if (snap.exists()) {
+                    const dataUrl = snap.data().dataUrl || '';
+                    if (dataUrl) state.mediaCache.set(mediaId, dataUrl);
+                    return dataUrl;
+                }
+            } catch (err) {
+                console.error('이미지 불러오기 실패:', err);
+            }
+            return '';
+        }
+
+        // =====================================================================
+        // 4. 인증 및 데이터 실시간 동기화 (Auth + Firestore)
+        // =====================================================================
+        function updateLoginNotice() {
+            const noticeText = document.getElementById('login-email-notice-text');
+            if (ALLOWED_EMAIL && ALLOWED_EMAIL !== 'YOUR_EMAIL@gmail.com') {
+                noticeText.innerHTML = `현재 허용된 소유자 계정: <strong class="font-mono">${escapeHtml(ALLOWED_EMAIL)}</strong>`;
+            }
+        }
+        updateLoginNotice();
+
+        function clearSubscriptions() {
+            if (state.unsubNovels) { state.unsubNovels(); state.unsubNovels = null; }
+            if (state.unsubEpisodes) { state.unsubEpisodes(); state.unsubEpisodes = null; }
+        }
+
+        function startDataSubscriptions() {
+            if (!state.user || !state.isAuthorized) return;
+            clearSubscriptions();
+            const uid = state.user.uid;
+
+            // 작품 목록 실시간 구독
+            const novelsCol = collection(db, 'artifacts', appId, 'users', uid, 'novels');
+            state.unsubNovels = onSnapshot(novelsCol, (snapshot) => {
+                state.novels = snapshot.docs
+                    .map(d => ({ id: d.id, ...d.data() }))
+                    .sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0));
+
+                renderLibrary();
+                if (state.selectedNovelId && !document.getElementById('view-novel').classList.contains('hidden')) {
+                    renderNovelDetail();
+                }
+            }, (err) => {
+                console.error('작품 목록 구독 오류:', err);
+                showToast('서재 데이터를 불러오는 중 오류가 발생했습니다.', 'error');
+            });
+
+            // 회차 목록 실시간 구독
+            const episodesCol = collection(db, 'artifacts', appId, 'users', uid, 'episodes');
+            state.unsubEpisodes = onSnapshot(episodesCol, (snapshot) => {
+                state.episodes = snapshot.docs.map(d => ({ id: d.id, ...d.data() }));
+                renderLibrary();
+                if (state.selectedNovelId && !document.getElementById('view-novel').classList.contains('hidden')) {
+                    renderNovelDetail();
+                }
+            }, (err) => {
+                console.error('회차 목록 구독 오류:', err);
+            });
+        }
+
+        function handleAuthenticatedUser(user) {
+            state.user = user;
+            const userEmail = (user.email || '').toLowerCase();
+            const allowed = (ALLOWED_EMAIL || '').trim().toLowerCase();
+
+            // 익명/커스텀 토큰 테스트 세션이거나 허용 이메일과 일치할 때 접근 허용
+            const isOwner = user.isAnonymous || !userEmail || !allowed || userEmail === allowed;
+            state.isAuthorized = isOwner;
+
+            if (!isOwner) {
+                clearSubscriptions();
+                document.getElementById('unauth-email').textContent = user.email || '(알 수 없는 계정)';
+                showView('view-unauthorized');
+                return;
+            }
+
+            document.getElementById('header-user-email').textContent =
+                user.email ? user.email : `테스트 세션 (${ALLOWED_EMAIL || '내 서재'})`;
+
+            startDataSubscriptions();
+            showView('view-library');
+        }
+
+        async function enterTestSession() {
+            try {
+                state.isTestSession = true;
+                if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+                    await signInWithCustomToken(auth, __initial_auth_token);
+                } else {
+                    await signInAnonymously(auth);
+                }
+                showToast('테스트 세션으로 서재에 입장했습니다.', 'success');
+            } catch (err) {
+                console.error('테스트 세션 로그인 실패:', err);
+                showToast('로그인 처리 중 오류가 발생했습니다.', 'error');
+            }
+        }
+
+        document.getElementById('btn-google-login').onclick = async () => {
+            try {
+                const provider = new GoogleAuthProvider();
+                provider.setCustomParameters({ prompt: 'select_account' });
+                await signInWithPopup(auth, provider);
+            } catch (err) {
+                if (err.code === 'auth/unauthorized-domain' || err.code === 'auth/operation-not-allowed' || err.code === 'auth/popup-blocked') {
+                    showToast('미리보기 도메인에서는 팝업 로그인이 제한되어 테스트 세션으로 연결합니다.');
+                    await enterTestSession();
+                } else if (err.code !== 'auth/popup-closed-by-user') {
+                    console.error('Google 로그인 오류:', err);
+                    showToast('Google 로그인에 실패했습니다.', 'error');
+                }
+            }
+        };
+
+        document.getElementById('btn-test-login').onclick = enterTestSession;
+
+        async function handleLogout() {
+            clearSubscriptions();
+            state.novels = [];
+            state.episodes = [];
+            state.selectedNovelId = null;
+            state.selectedEpisodeId = null;
+            try {
+                await signOut(auth);
+            } catch (err) {
+                console.error('로그아웃 오류:', err);
+            }
+            showView('view-login');
+        }
+
+        document.getElementById('btn-logout').onclick = handleLogout;
+        document.getElementById('btn-unauth-logout').onclick = handleLogout;
+
+        // 앱 시작 시 인증 상태 감지
+        onAuthStateChanged(auth, (user) => {
+            if (user) {
+                handleAuthenticatedUser(user);
+            } else {
+                state.user = null;
+                state.isAuthorized = false;
+                clearSubscriptions();
+                showView('view-login');
+            }
+        });
+
+        // =====================================================================
+        // 5. 서재 / 작품 상세 / 에디터 / 뷰어 화면 로직
+        // =====================================================================
+        function getEpisodesForNovel(novelId) {
+            return state.episodes
+                .filter(ep => ep.novelId === novelId)
+                .sort((a, b) => (a.episodeNumber || 0) - (b.episodeNumber || 0));
+        }
+
+        // --- 5-1. 내 서재 화면 ---
+        function renderLibrary() {
+            const grid = document.getElementById('novel-grid');
+            const emptyEl = document.getElementById('library-empty');
+            const tagContainer = document.getElementById('library-tag-filters');
+
+            // 태그 필터 목록 생성
+            const allTags = Array.from(new Set(state.novels.flatMap(n => n.tags || [])));
+            if (allTags.length > 0) {
+                tagContainer.innerHTML = [
+                    `<button data-tag="" class="tag-filter-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition ${state.selectedTag === '' ? 'bg-stone-900 text-white' : 'bg-white border border-stone-200 text-stone-600 hover:bg-stone-100'}">전체</button>`,
+                    ...allTags.map(tag => `
+                        <button data-tag="${escapeHtml(tag)}" class="tag-filter-btn shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition ${state.selectedTag === tag ? 'bg-indigo-600 text-white' : 'bg-white border border-stone-200 text-stone-600 hover:bg-stone-100'}">#${escapeHtml(tag)}</button>
+                    `)
+                ].join('');
+                tagContainer.querySelectorAll('.tag-filter-btn').forEach(btn => {
+                    btn.onclick = () => {
+                        state.selectedTag = btn.dataset.tag;
+                        renderLibrary();
+                    };
+                });
+            } else {
+                tagContainer.innerHTML = '';
+            }
+
+            // 검색어 + 태그 필터링
+            const q = state.searchQuery.trim().toLowerCase();
+            const filtered = state.novels.filter(n => {
+                const matchTag = !state.selectedTag || (n.tags || []).includes(state.selectedTag);
+                if (!matchTag) return false;
+                if (!q) return true;
+                return (n.title || '').toLowerCase().includes(q)
+                    || (n.synopsis || '').toLowerCase().includes(q)
+                    || (n.tags || []).some(t => t.toLowerCase().includes(q));
+            });
+
+            if (filtered.length === 0) {
+                grid.innerHTML = '';
+                emptyEl.classList.remove('hidden');
+                return;
+            }
+
+            emptyEl.classList.add('hidden');
+            grid.innerHTML = filtered.map(novel => {
+                const epCount = getEpisodesForNovel(novel.id).length;
+                const tagsHtml = (novel.tags || []).slice(0, 4).map(t =>
+                    `<span class="px-2 py-0.5 rounded-md bg-stone-100 text-stone-600 text-[11px] font-medium">#${escapeHtml(t)}</span>`
+                ).join('');
+
+                return `
+                    <article data-novel-id="${novel.id}" class="novel-card group bg-white rounded-3xl border border-stone-200/80 p-4 sm:p-5 shadow-xs hover:shadow-md hover:border-indigo-200 transition cursor-pointer flex gap-4">
+                        <div class="cover-slot w-20 h-28 sm:w-24 sm:h-34 rounded-2xl bg-stone-100 border border-stone-200/60 overflow-hidden shrink-0 flex items-center justify-center text-stone-300" data-url="${escapeHtml(novel.coverUrl || '')}" data-media-id="${escapeHtml(novel.coverMediaId || '')}">
+                            <svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+                        </div>
+                        <div class="flex-1 min-w-0 flex flex-col justify-between">
+                            <div>
+                                <div class="flex items-start justify-between gap-2">
+                                    <h3 class="text-base font-bold text-stone-900 group-hover:text-indigo-600 transition line-clamp-1">${escapeHtml(novel.title)}</h3>
+                                    <span class="shrink-0 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-600">${epCount}화</span>
+                                </div>
+                                <p class="text-xs text-stone-500 mt-1.5 line-clamp-2 leading-relaxed">${escapeHtml(novel.synopsis || '작성된 줄거리가 없습니다.')}</p>
+                            </div>
+                            <div class="mt-3 flex items-center justify-between gap-2">
+                                <div class="flex flex-wrap gap-1">${tagsHtml}</div>
+                                <span class="text-[11px] text-stone-400 shrink-0">${formatDate(novel.updatedAt || novel.createdAt)}</span>
+                            </div>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+
+            // 카드 클릭 & 표지 비동기 로드
+            grid.querySelectorAll('.novel-card').forEach(card => {
+                card.onclick = () => openNovelDetail(card.dataset.novelId);
+                const slot = card.querySelector('.cover-slot');
+                if (slot && (slot.dataset.url || slot.dataset.mediaId)) {
+                    resolveImageSrc(slot.dataset.url, slot.dataset.mediaId).then(src => {
+                        if (src) {
+                            slot.innerHTML = `<img src="${src}" alt="표지" class="w-full h-full object-cover">`;
+                        }
+                    });
+                }
+            });
+        }
+
+        document.getElementById('library-search').addEventListener('input', (e) => {
+            state.searchQuery = e.target.value;
+            renderLibrary();
+        });
+
+        // --- 5-2. 새 작품 추가 / 수정 모달 ---
+        function renderCoverPreview(src) {
+            const preview = document.getElementById('novel-cover-preview');
+            const removeBtn = document.getElementById('btn-remove-cover');
+            if (src) {
+                preview.innerHTML = `<img src="${src}" alt="표지 미리보기" class="w-full h-full object-cover">`;
+                removeBtn.classList.remove('hidden');
+            } else {
+                preview.innerHTML = `<svg class="w-7 h-7" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>`;
+                removeBtn.classList.add('hidden');
+            }
+        }
+
+        async function openNovelModal(novelId = null) {
+            state.editingNovelId = novelId;
+            state.pendingCover = null;
+            const form = document.getElementById('form-novel');
+            form.reset();
+
+            if (novelId) {
+                const novel = state.novels.find(n => n.id === novelId);
+                if (!novel) return;
+                document.getElementById('modal-novel-heading').textContent = '작품 정보 수정';
+                document.getElementById('input-novel-title').value = novel.title || '';
+                document.getElementById('input-novel-synopsis').value = novel.synopsis || '';
+                document.getElementById('input-novel-tags').value = (novel.tags || []).join(', ');
+                const coverSrc = await resolveImageSrc(novel.coverUrl, novel.coverMediaId);
+                state.pendingCover = (novel.coverUrl || novel.coverMediaId)
+                    ? { url: novel.coverUrl || '', mediaId: novel.coverMediaId || '', previewSrc: coverSrc }
+                    : null;
+                renderCoverPreview(coverSrc);
+            } else {
+                document.getElementById('modal-novel-heading').textContent = '새 작품 추가';
+                renderCoverPreview('');
+            }
+            document.getElementById('modal-novel').classList.remove('hidden');
+        }
+
+        function closeNovelModal() {
+            document.getElementById('modal-novel').classList.add('hidden');
+        }
+
+        document.getElementById('btn-open-new-novel').onclick = () => openNovelModal(null);
+        document.getElementById('btn-empty-new-novel').onclick = () => openNovelModal(null);
+        document.getElementById('btn-close-novel-modal').onclick = closeNovelModal;
+        document.getElementById('btn-cancel-novel-modal').onclick = closeNovelModal;
+        document.getElementById('modal-novel').addEventListener('click', (e) => {
+            if (e.target.id === 'modal-novel') closeNovelModal();
+        });
+
+        document.getElementById('input-novel-cover').addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            e.target.value = '';
+            if (!file) return;
+            try {
+                showToast('표지 이미지를 최적화하는 중...');
+                const uploaded = await uploadCompressedImage(file, 'cover');
+                state.pendingCover = uploaded;
+                renderCoverPreview(uploaded.previewSrc);
+                showToast(`표지 최적화 완료 (${formatFileSize(uploaded.info.originalSize)} → ${formatFileSize(uploaded.info.compressedSize)} · ${uploaded.info.formatLabel})`, 'success');
+            } catch (err) {
+                console.error('표지 업로드 실패:', err);
+                showToast('표지 업로드에 실패했습니다.', 'error');
+            }
+        });
+
+        document.getElementById('btn-remove-cover').onclick = () => {
+            state.pendingCover = null;
+            renderCoverPreview('');
+        };
+
+        document.getElementById('form-novel').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            if (!state.user || !state.isAuthorized) return;
+
+            const title = document.getElementById('input-novel-title').value.trim();
+            if (!title) return;
+            const synopsis = document.getElementById('input-novel-synopsis').value.trim();
+            const tags = document.getElementById('input-novel-tags').value
+                .split(',')
+                .map(t => t.trim().replace(/^#/, ''))
+                .filter(Boolean);
+
+            const payload = {
+                title,
+                synopsis,
+                tags,
+                coverUrl: state.pendingCover ? state.pendingCover.url : '',
+                coverMediaId: state.pendingCover ? state.pendingCover.mediaId : '',
+                updatedAt: Date.now()
+            };
+
+            try {
+                const uid = state.user.uid;
+                if (state.editingNovelId) {
+                    await updateDoc(doc(db, 'artifacts', appId, 'users', uid, 'novels', state.editingNovelId), payload);
+                    showToast('작품 정보가 수정되었습니다.', 'success');
+                } else {
+                    payload.createdAt = Date.now();
+                    await addDoc(collection(db, 'artifacts', appId, 'users', uid, 'novels'), payload);
+                    showToast('새 작품이 서재에 추가되었습니다.', 'success');
+                }
+                closeNovelModal();
+            } catch (err) {
+                console.error('작품 저장 실패:', err);
+                showToast('작품 저장 중 오류가 발생했습니다.', 'error');
+            }
+        });
+
+        // --- 5-3. 작품 상세 & 회차 목록 화면 ---
+        function openNovelDetail(novelId) {
+            state.selectedNovelId = novelId;
+            renderNovelDetail();
+            showView('view-novel');
+        }
+
+        async function renderNovelDetail() {
+            const novel = state.novels.find(n => n.id === state.selectedNovelId);
+            if (!novel) {
+                showView('view-library');
+                return;
+            }
+
+            document.getElementById('detail-title').textContent = novel.title;
+            document.getElementById('detail-synopsis').textContent = novel.synopsis || '작성된 줄거리가 없습니다.';
+            document.getElementById('detail-tags').innerHTML = (novel.tags || []).map(t =>
+                `<span class="px-2.5 py-1 rounded-full bg-indigo-50 text-indigo-600 text-xs font-medium">#${escapeHtml(t)}</span>`
+            ).join('');
+
+            const coverWrap = document.getElementById('detail-cover-wrap');
+            const coverSrc = await resolveImageSrc(novel.coverUrl, novel.coverMediaId);
+            coverWrap.innerHTML = coverSrc
+                ? `<img src="${coverSrc}" alt="${escapeHtml(novel.title)}" class="w-full h-full object-cover">`
+                : `<svg class="w-10 h-10 text-stone-300" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>`;
+
+            const epsAsc = getEpisodesForNovel(novel.id);
+            const eps = state.episodeSortAsc ? epsAsc : [...epsAsc].reverse();
+
+            document.getElementById('detail-ep-count').textContent = eps.length;
+            document.getElementById('ep-sort-label').textContent = state.episodeSortAsc ? '1화부터 보기' : '최신화부터 보기';
+
+            const readFirstBtn = document.getElementById('btn-read-first');
+            readFirstBtn.classList.toggle('hidden', epsAsc.length === 0);
+            if (epsAsc.length > 0) {
+                readFirstBtn.onclick = () => openViewer(epsAsc[0].id);
+            }
+
+            const listEl = document.getElementById('episode-list');
+            const emptyEl = document.getElementById('episode-empty');
+
+            if (eps.length === 0) {
+                listEl.innerHTML = '';
+                emptyEl.classList.remove('hidden');
+                return;
+            }
+
+            emptyEl.classList.add('hidden');
+            listEl.innerHTML = eps.map(ep => `
+                <div class="bg-white rounded-2xl border border-stone-200/80 p-4 hover:border-indigo-200 transition flex items-center justify-between gap-3">
+                    <div data-read-id="${ep.id}" class="ep-read-trigger flex-1 min-w-0 cursor-pointer">
+                        <div class="flex items-center gap-2">
+                            <span class="text-xs font-bold text-indigo-600 shrink-0">${ep.episodeNumber}화</span>
+                            <h4 class="text-sm sm:text-base font-semibold text-stone-900 truncate">${escapeHtml(ep.title || '무제')}</h4>
+                        </div>
+                        <div class="mt-1 flex items-center gap-3 text-[11px] text-stone-400">
+                            <span>${formatDate(ep.updatedAt || ep.createdAt)}</span>
+                            <span>${(ep.charCount || 0).toLocaleString()}자</span>
+                            ${ep.imageCount ? `<span class="text-indigo-500">삽화 ${ep.imageCount}장</span>` : ''}
+                        </div>
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                        <button data-txt-id="${ep.id}" title=".txt 다운로드" class="ep-txt-btn p-2 rounded-xl hover:bg-stone-100 text-stone-500 transition">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                        </button>
+                        <button data-edit-id="${ep.id}" title="수정" class="ep-edit-btn p-2 rounded-xl hover:bg-stone-100 text-stone-500 transition">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg>
+                        </button>
+                        <button data-del-id="${ep.id}" title="삭제" class="ep-del-btn p-2 rounded-xl hover:bg-red-50 text-stone-400 hover:text-red-600 transition">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+
+            listEl.querySelectorAll('.ep-read-trigger').forEach(el => {
+                el.onclick = () => openViewer(el.dataset.readId);
+            });
+            listEl.querySelectorAll('.ep-txt-btn').forEach(btn => {
+                btn.onclick = () => exportEpisodeTxt(btn.dataset.txtId);
+            });
+            listEl.querySelectorAll('.ep-edit-btn').forEach(btn => {
+                btn.onclick = () => openEditor(btn.dataset.editId);
+            });
+            listEl.querySelectorAll('.ep-del-btn').forEach(btn => {
+                btn.onclick = async () => {
+                    const ep = state.episodes.find(e => e.id === btn.dataset.delId);
+                    if (!ep || !state.user) return;
+                    const ok = await showConfirm('회차 삭제', `${ep.episodeNumber}화 "${ep.title || '무제'}"을(를) 삭제하시겠습니까?`);
+                    if (!ok) return;
+                    try {
+                        await deleteDoc(doc(db, 'artifacts', appId, 'users', state.user.uid, 'episodes', ep.id));
+                        showToast('회차가 삭제되었습니다.', 'success');
+                    } catch (err) {
+                        showToast('회차 삭제에 실패했습니다.', 'error');
+                    }
+                };
+            });
+        }
+
+        document.getElementById('btn-back-to-library').onclick = () => {
+            state.selectedNovelId = null;
+            showView('view-library');
+        };
+        document.getElementById('btn-edit-novel-meta').onclick = () => openNovelModal(state.selectedNovelId);
+        document.getElementById('btn-toggle-ep-sort').onclick = () => {
+            state.episodeSortAsc = !state.episodeSortAsc;
+            renderNovelDetail();
+        };
+        document.getElementById('btn-new-episode').onclick = () => openEditor(null);
+        document.getElementById('btn-empty-new-episode').onclick = () => openEditor(null);
+
+        document.getElementById('btn-delete-novel').onclick = async () => {
+            const novel = state.novels.find(n => n.id === state.selectedNovelId);
+            if (!novel || !state.user) return;
+            const ok = await showConfirm('작품 삭제', `"${novel.title}" 작품과 포함된 모든 회차가 삭제됩니다. 계속할까요?`);
+            if (!ok) return;
+            try {
+                const uid = state.user.uid;
+                const eps = getEpisodesForNovel(novel.id);
+                for (const ep of eps) {
+                    await deleteDoc(doc(db, 'artifacts', appId, 'users', uid, 'episodes', ep.id));
+                }
+                await deleteDoc(doc(db, 'artifacts', appId, 'users', uid, 'novels', novel.id));
+                state.selectedNovelId = null;
+                showToast('작품이 삭제되었습니다.', 'success');
+                showView('view-library');
+            } catch (err) {
+                showToast('작품 삭제 중 오류가 발생했습니다.', 'error');
+            }
+        };
+
+        // --- 5-4. 블록 기반 회차 에디터 (문단 사이 삽화 삽입 & 800px 자동 압축) ---
+        function autoResizeTextarea(ta) {
+            ta.style.height = 'auto';
+            ta.style.height = Math.max(56, ta.scrollHeight) + 'px';
+        }
+
+        function updateEditorCharCount() {
+            const total = state.editorBlocks
+                .filter(b => b.type === 'text')
+                .reduce((acc, b) => acc + (b.content || '').length, 0);
+            document.getElementById('editor-char-count').textContent = `${total.toLocaleString()}자`;
+            return total;
+        }
+
+        function openEditor(episodeId = null) {
+            state.editingEpisodeId = episodeId;
+            const eps = getEpisodesForNovel(state.selectedNovelId);
+
+            if (episodeId) {
+                const ep = state.episodes.find(e => e.id === episodeId);
+                if (!ep) return;
+                document.getElementById('editor-ep-number').value = ep.episodeNumber || 1;
+                document.getElementById('editor-ep-title').value = ep.title || '';
+                state.editorBlocks = (ep.blocks && ep.blocks.length > 0)
+                    ? ep.blocks.map(b => ({ ...b, id: b.id || generateId() }))
+                    : [{ id: generateId(), type: 'text', content: '' }];
+            } else {
+                const nextNum = eps.length > 0 ? Math.max(...eps.map(e => e.episodeNumber || 0)) + 1 : 1;
+                document.getElementById('editor-ep-number').value = nextNum;
+                document.getElementById('editor-ep-title').value = '';
+                state.editorBlocks = [{ id: generateId(), type: 'text', content: '' }];
+            }
+
+            state.lastCursor = { blockId: state.editorBlocks[0].id, pos: 0 };
+            renderEditorBlocks();
+            showView('view-editor');
+        }
+
+        function renderEditorBlocks() {
+            const container = document.getElementById('editor-blocks-container');
+            container.innerHTML = '';
+
+            state.editorBlocks.forEach((block, idx) => {
+                if (block.type === 'text') {
+                    const wrap = document.createElement('div');
+                    wrap.className = 'relative';
+                    const ta = document.createElement('textarea');
+                    ta.className = 'editor-textarea w-full text-base text-stone-800 placeholder:text-stone-300 bg-transparent font-serif leading-relaxed';
+                    ta.placeholder = idx === 0 ? '이곳에 소설 본문을 작성하세요...' : '이야기를 이어서 작성하세요...';
+                    ta.value = block.content || '';
+                    ta.dataset.blockId = block.id;
+
+                    const trackCursor = () => {
+                        state.lastCursor = { blockId: block.id, pos: ta.selectionStart ?? ta.value.length };
+                    };
+                    ta.addEventListener('input', () => {
+                        block.content = ta.value;
+                        trackCursor();
+                        autoResizeTextarea(ta);
+                        updateEditorCharCount();
+                    });
+                    ta.addEventListener('click', trackCursor);
+                    ta.addEventListener('keyup', trackCursor);
+                    ta.addEventListener('focus', trackCursor);
+
+                    wrap.appendChild(ta);
+                    container.appendChild(wrap);
+                    requestAnimationFrame(() => autoResizeTextarea(ta));
+                } else if (block.type === 'image') {
+                    const card = document.createElement('div');
+                    card.className = 'my-4 p-3.5 rounded-2xl bg-stone-50 border border-stone-200/90 space-y-2.5';
+                    card.innerHTML = `
+                        <div class="flex items-center justify-between text-xs text-stone-500">
+                            <span class="font-medium flex items-center gap-1.5">
+                                <svg class="w-4 h-4 text-indigo-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16l4.586-4.586a2 2 0 012.828 0L16 16m-2-2l1.586-1.586a2 2 0 012.828 0L20 14m-6-6h.01M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                                삽화
+                            </span>
+                            <div class="flex items-center gap-1">
+                                <button type="button" class="btn-move-up px-2 py-1 rounded-lg hover:bg-stone-200 text-stone-600" title="위로 이동">↑</button>
+                                <button type="button" class="btn-move-down px-2 py-1 rounded-lg hover:bg-stone-200 text-stone-600" title="아래로 이동">↓</button>
+                                <button type="button" class="btn-del-img px-2.5 py-1 rounded-lg hover:bg-red-100 text-red-600 font-medium">삭제</button>
+                            </div>
+                        </div>
+                        <div class="img-preview-box rounded-xl overflow-hidden bg-stone-200/60 flex items-center justify-center min-h-[120px] cursor-pointer" title="클릭하여 삭제 여부 확인">
+                            <span class="text-xs text-stone-400">이미지 불러오는 중...</span>
+                        </div>
+                        <input type="text" class="caption-input w-full px-3 py-2 rounded-xl bg-white border border-stone-200 text-xs text-stone-700 placeholder:text-stone-400 focus:outline-none focus:border-indigo-400" placeholder="삽화 설명(캡션)을 입력하세요 (선택 사항)" value="${escapeHtml(block.caption || '')}">
+                    `;
+
+                    const previewBox = card.querySelector('.img-preview-box');
+                    resolveImageSrc(block.url, block.mediaId).then(src => {
+                        if (src) {
+                            previewBox.innerHTML = `<img src="${src}" alt="삽화" class="max-w-full max-h-[420px] object-contain mx-auto">`;
+                        } else {
+                            previewBox.innerHTML = `<span class="text-xs text-stone-400">이미지를 표시할 수 없습니다.</span>`;
+                        }
+                    });
+
+                    const removeImageBlock = async () => {
+                        const ok = await showConfirm('삽화 삭제', '이 삽화를 본문에서 삭제하시겠습니까?');
+                        if (!ok) return;
+                        state.editorBlocks.splice(idx, 1);
+                        normalizeEditorBlocks();
+                        renderEditorBlocks();
+                    };
+
+                    card.querySelector('.btn-del-img').onclick = removeImageBlock;
+                    previewBox.onclick = removeImageBlock;
+
+                    card.querySelector('.btn-move-up').onclick = () => {
+                        if (idx <= 0) return;
+                        [state.editorBlocks[idx - 1], state.editorBlocks[idx]] = [state.editorBlocks[idx], state.editorBlocks[idx - 1]];
+                        renderEditorBlocks();
+                    };
+                    card.querySelector('.btn-move-down').onclick = () => {
+                        if (idx >= state.editorBlocks.length - 1) return;
+                        [state.editorBlocks[idx + 1], state.editorBlocks[idx]] = [state.editorBlocks[idx], state.editorBlocks[idx + 1]];
+                        renderEditorBlocks();
+                    };
+
+                    card.querySelector('.caption-input').addEventListener('input', (e) => {
+                        block.caption = e.target.value;
+                    });
+
+                    container.appendChild(card);
+                }
+            });
+
+            updateEditorCharCount();
+        }
+
+        function normalizeEditorBlocks() {
+            const merged = [];
+            for (const b of state.editorBlocks) {
+                if (b.type === 'text' && merged.length > 0 && merged[merged.length - 1].type === 'text') {
+                    const prev = merged[merged.length - 1];
+                    prev.content = [prev.content, b.content].filter(Boolean).join('\n');
+                } else {
+                    merged.push(b);
+                }
+            }
+            if (merged.length === 0 || merged[merged.length - 1].type !== 'text') {
+                merged.push({ id: generateId(), type: 'text', content: '' });
+            }
+            state.editorBlocks = merged;
+        }
+
+        document.getElementById('btn-insert-illustration').onclick = () => {
+            document.getElementById('illustration-file-input').click();
+        };
+
+        document.getElementById('illustration-file-input').addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            e.target.value = '';
+            if (!file) return;
+
+            try {
+                showToast('삽화를 800px 이하 저용량으로 압축 업로드 중...');
+                const uploaded = await uploadCompressedImage(file, 'illustration');
+                const imgBlock = {
+                    id: generateId(),
+                    type: 'image',
+                    url: uploaded.url,
+                    mediaId: uploaded.mediaId,
+                    caption: ''
+                };
+
+                const targetIdx = state.editorBlocks.findIndex(b => b.id === state.lastCursor.blockId && b.type === 'text');
+                if (targetIdx !== -1) {
+                    const targetBlock = state.editorBlocks[targetIdx];
+                    const fullText = targetBlock.content || '';
+                    const pos = Math.min(Math.max(0, state.lastCursor.pos || 0), fullText.length);
+                    const before = fullText.slice(0, pos).trimEnd();
+                    const after = fullText.slice(pos).trimStart();
+
+                    const replacement = [];
+                    if (before) replacement.push({ id: targetBlock.id, type: 'text', content: before });
+                    replacement.push(imgBlock);
+                    replacement.push({ id: generateId(), type: 'text', content: after });
+
+                    state.editorBlocks.splice(targetIdx, 1, ...replacement);
+                } else {
+                    state.editorBlocks.push(imgBlock, { id: generateId(), type: 'text', content: '' });
+                }
+
+                renderEditorBlocks();
+                showToast(
+                    `삽화 추가 완료 (${uploaded.info.width}×${uploaded.info.height} · ${formatFileSize(uploaded.info.originalSize)} → ${formatFileSize(uploaded.info.compressedSize)} ${uploaded.info.formatLabel})`,
+                    'success'
+                );
+            } catch (err) {
+                console.error('삽화 업로드 실패:', err);
+                showToast('삽화 업로드 중 오류가 발생했습니다.', 'error');
+            }
+        });
+
+        document.getElementById('btn-save-episode').onclick = async () => {
+            if (!state.user || !state.isAuthorized || !state.selectedNovelId) return;
+
+            const epNum = parseInt(document.getElementById('editor-ep-number').value, 10) || 1;
+            const title = document.getElementById('editor-ep-title').value.trim() || `${epNum}화`;
+            const cleanedBlocks = state.editorBlocks
+                .filter(b => b.type === 'image' || (b.content && b.content.trim().length > 0))
+                .map(b => b.type === 'image'
+                    ? { id: b.id, type: 'image', url: b.url || '', mediaId: b.mediaId || '', caption: b.caption || '' }
+                    : { id: b.id, type: 'text', content: b.content || '' }
+                );
+
+            const charCount = cleanedBlocks
+                .filter(b => b.type === 'text')
+                .reduce((acc, b) => acc + b.content.length, 0);
+            const imageCount = cleanedBlocks.filter(b => b.type === 'image').length;
+
+            const payload = {
+                novelId: state.selectedNovelId,
+                episodeNumber: epNum,
+                title,
+                blocks: cleanedBlocks,
+                charCount,
+                imageCount,
+                updatedAt: Date.now()
+            };
+
+            try {
+                const uid = state.user.uid;
+                if (state.editingEpisodeId) {
+                    await updateDoc(doc(db, 'artifacts', appId, 'users', uid, 'episodes', state.editingEpisodeId), payload);
+                } else {
+                    payload.createdAt = Date.now();
+                    await addDoc(collection(db, 'artifacts', appId, 'users', uid, 'episodes'), payload);
+                }
+                await updateDoc(doc(db, 'artifacts', appId, 'users', uid, 'novels', state.selectedNovelId), {
+                    updatedAt: Date.now()
+                });
+
+                showToast('회차가 안전하게 저장되었습니다.', 'success');
+                openNovelDetail(state.selectedNovelId);
+            } catch (err) {
+                console.error('회차 저장 실패:', err);
+                showToast('회차 저장 중 오류가 발생했습니다.', 'error');
+            }
+        };
+
+        document.getElementById('btn-editor-cancel').onclick = () => {
+            openNovelDetail(state.selectedNovelId);
+        };
+
+        // --- 5-5. 소설 뷰어 화면 & 라이트박스 ---
+        function applyViewerSettings() {
+            const viewEl = document.getElementById('view-viewer');
+            const headerEl = document.getElementById('viewer-header');
+            const contentEl = document.getElementById('viewer-content');
+            const { theme, font, fontSize, lineHeight } = state.viewerSettings;
+
+            viewEl.classList.remove('viewer-light', 'viewer-sepia', 'viewer-dark');
+            viewEl.classList.add(`viewer-${theme}`);
+
+            headerEl.style.backgroundColor = theme === 'dark'
+                ? 'rgba(22, 22, 24, 0.92)'
+                : theme === 'sepia'
+                    ? 'rgba(245, 239, 224, 0.92)'
+                    : 'rgba(255, 255, 255, 0.92)';
+
+            contentEl.style.fontSize = `${fontSize}px`;
+            contentEl.style.lineHeight = String(lineHeight);
+            contentEl.classList.toggle('font-serif', font === 'serif');
+            contentEl.classList.toggle('font-sans', font === 'sans');
+
+            document.getElementById('range-font-size').value = fontSize;
+            document.getElementById('label-font-size').textContent = `${fontSize}px`;
+            document.getElementById('range-line-height').value = lineHeight;
+            document.getElementById('label-line-height').textContent = lineHeight.toFixed(1);
+
+            document.querySelectorAll('.viewer-theme-btn').forEach(btn => {
+                const active = btn.dataset.theme === theme;
+                btn.classList.toggle('ring-2', active);
+                btn.classList.toggle('ring-indigo-500', active);
+            });
+            document.querySelectorAll('.viewer-font-btn').forEach(btn => {
+                const active = btn.dataset.font === font;
+                btn.classList.toggle('ring-2', active);
+                btn.classList.toggle('ring-indigo-500', active);
+            });
+        }
+
+        function openLightbox(src, caption = '') {
+            const img = document.getElementById('lightbox-img');
+            img.src = src;
+            img.classList.remove('zoomed');
+            document.getElementById('lightbox-caption').textContent = caption || '';
+            document.getElementById('modal-lightbox').classList.remove('hidden');
+        }
+
+        function closeLightbox() {
+            document.getElementById('modal-lightbox').classList.add('hidden');
+            document.getElementById('lightbox-img').src = '';
+        }
+
+        document.getElementById('btn-close-lightbox').onclick = closeLightbox;
+        document.getElementById('lightbox-img').onclick = (e) => {
+            e.stopPropagation();
+            e.currentTarget.classList.toggle('zoomed');
+        };
+        document.getElementById('modal-lightbox').addEventListener('click', (e) => {
+            if (e.target.id === 'modal-lightbox') closeLightbox();
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !document.getElementById('modal-lightbox').classList.contains('hidden')) {
+                closeLightbox();
+            }
+        });
+
+        async function openViewer(episodeId) {
+            const ep = state.episodes.find(e => e.id === episodeId);
+            const novel = state.novels.find(n => n.id === state.selectedNovelId);
+            if (!ep || !novel) return;
+
+            state.selectedEpisodeId = episodeId;
+            document.getElementById('viewer-novel-title').textContent = novel.title;
+            document.getElementById('viewer-ep-title').textContent = `${ep.episodeNumber}화. ${ep.title || '무제'}`;
+            document.getElementById('viewer-body-ep-num').textContent = `EPISODE ${ep.episodeNumber} · ${formatDate(ep.createdAt || ep.updatedAt)}`;
+            document.getElementById('viewer-body-ep-title').textContent = ep.title || `${ep.episodeNumber}화`;
+
+            const contentEl = document.getElementById('viewer-content');
+            contentEl.innerHTML = '';
+
+            for (const block of (ep.blocks || [])) {
+                if (block.type === 'text') {
+                    const p = document.createElement('div');
+                    p.className = 'novel-paragraph';
+                    p.textContent = block.content || '';
+                    contentEl.appendChild(p);
+                } else if (block.type === 'image') {
+                    const fig = document.createElement('figure');
+                    fig.className = 'my-8 flex flex-col items-center';
+                    const src = await resolveImageSrc(block.url, block.mediaId);
+                    if (src) {
+                        const img = document.createElement('img');
+                        img.src = src;
+                        img.alt = block.caption || '삽화';
+                        img.loading = 'lazy';
+                        img.className = 'max-w-full max-h-[75vh] object-contain rounded-2xl shadow-sm cursor-zoom-in transition hover:opacity-95';
+                        img.onclick = () => openLightbox(src, block.caption || '');
+                        fig.appendChild(img);
+
+                        if (block.caption) {
+                            const cap = document.createElement('figcaption');
+                            cap.className = 'mt-2.5 text-xs opacity-65 text-center font-sans';
+                            cap.textContent = block.caption;
+                            fig.appendChild(cap);
+                        }
+                    }
+                    contentEl.appendChild(fig);
+                }
+            }
+
+            // 이전화 / 다음화 버튼 연결
+            const eps = getEpisodesForNovel(novel.id);
+            const curIdx = eps.findIndex(e => e.id === episodeId);
+            const prevBtn = document.getElementById('btn-prev-ep');
+            const nextBtn = document.getElementById('btn-next-ep');
+
+            prevBtn.disabled = curIdx <= 0;
+            nextBtn.disabled = curIdx === -1 || curIdx >= eps.length - 1;
+            prevBtn.onclick = () => { if (curIdx > 0) openViewer(eps[curIdx - 1].id); };
+            nextBtn.onclick = () => { if (curIdx < eps.length - 1) openViewer(eps[curIdx + 1].id); };
+
+            document.getElementById('viewer-settings-panel').classList.add('hidden');
+            applyViewerSettings();
+            showView('view-viewer');
+        }
+
+        document.getElementById('btn-viewer-back').onclick = () => openNovelDetail(state.selectedNovelId);
+        document.getElementById('btn-viewer-list-bottom').onclick = () => openNovelDetail(state.selectedNovelId);
+        document.getElementById('btn-viewer-edit').onclick = () => openEditor(state.selectedEpisodeId);
+        document.getElementById('btn-viewer-export-txt').onclick = () => exportEpisodeTxt(state.selectedEpisodeId);
+        document.getElementById('btn-toggle-viewer-settings').onclick = () => {
+            document.getElementById('viewer-settings-panel').classList.toggle('hidden');
+        };
+
+        document.querySelectorAll('.viewer-theme-btn').forEach(btn => {
+            btn.onclick = () => {
+                state.viewerSettings.theme = btn.dataset.theme;
+                applyViewerSettings();
+            };
+        });
+        document.querySelectorAll('.viewer-font-btn').forEach(btn => {
+            btn.onclick = () => {
+                state.viewerSettings.font = btn.dataset.font;
+                applyViewerSettings();
+            };
+        });
+        document.getElementById('range-font-size').addEventListener('input', (e) => {
+            state.viewerSettings.fontSize = Number(e.target.value);
+            applyViewerSettings();
+        });
+        document.getElementById('btn-font-dec').onclick = () => {
+            state.viewerSettings.fontSize = Math.max(14, state.viewerSettings.fontSize - 1);
+            applyViewerSettings();
+        };
+        document.getElementById('btn-font-inc').onclick = () => {
+            state.viewerSettings.fontSize = Math.min(26, state.viewerSettings.fontSize + 1);
+            applyViewerSettings();
+        };
+        document.getElementById('range-line-height').addEventListener('input', (e) => {
+            state.viewerSettings.lineHeight = Number(e.target.value);
+            applyViewerSettings();
+        });
+
+        // =====================================================================
+        // 6. 백업 및 복원 기능 (.txt / .json / .html 다운로드 및 .json 불러오기)
+        // =====================================================================
+        function downloadFile(filename, content, mimeType = 'text/plain;charset=utf-8') {
+            const blob = new Blob([content], { type: mimeType });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+        }
+
+        function downloadTextFile(filename, content) {
+            downloadFile(filename, content, 'text/plain;charset=utf-8');
+        }
+
+        function formatEpisodeToText(ep) {
+            const lines = [];
+            lines.push(`==================================================`);
+            lines.push(`${ep.episodeNumber}화. ${ep.title || '무제'}`);
+            lines.push(`작성일: ${formatDate(ep.createdAt || ep.updatedAt)}`);
+            lines.push(`==================================================\n`);
+
+            (ep.blocks || []).forEach(block => {
+                if (block.type === 'text') {
+                    lines.push(block.content || '');
+                    lines.push('');
+                } else if (block.type === 'image') {
+                    lines.push(block.caption ? `[삽화: ${block.caption}]` : `[삽화]`);
+                    lines.push('');
+                }
+            });
+            return lines.join('\n');
+        }
+
+        function exportEpisodeTxt(episodeId) {
+            const ep = state.episodes.find(e => e.id === episodeId);
+            const novel = state.novels.find(n => n.id === state.selectedNovelId);
+            if (!ep || !novel) return;
+
+            const safeNovel = novel.title.replace(/[\\/:*?"<>|]/g, '_');
+            const safeEp = (ep.title || '무제').replace(/[\\/:*?"<>|]/g, '_');
+            const content = `작품명: ${novel.title}\n\n` + formatEpisodeToText(ep);
+            downloadTextFile(`${safeNovel}_${ep.episodeNumber}화_${safeEp}.txt`, content);
+            showToast(`${ep.episodeNumber}화 텍스트 백업이 다운로드되었습니다.`, 'success');
+        }
+
+        document.getElementById('btn-export-novel-txt').onclick = () => {
+            const novel = state.novels.find(n => n.id === state.selectedNovelId);
+            if (!novel) return;
+            const eps = getEpisodesForNovel(novel.id);
+            if (eps.length === 0) {
+                showToast('백업할 회차가 없습니다.', 'error');
+                return;
+            }
+
+            const header = [
+                `제목: ${novel.title}`,
+                `태그: ${(novel.tags || []).map(t => '#' + t).join(' ')}`,
+                `줄거리:\n${novel.synopsis || '(없음)'}`,
+                `총 회차: ${eps.length}화`,
+                `백업 일시: ${formatDate(Date.now())}`,
+                `\n\n`
+            ].join('\n');
+
+            const body = eps.map(formatEpisodeToText).join('\n\n\n');
+            const safeNovel = novel.title.replace(/[\\/:*?"<>|]/g, '_');
+            downloadTextFile(`${safeNovel}_전체백업_${formatDate(Date.now()).replace(/\./g, '')}.txt`, header + body);
+            showToast(`"${novel.title}" 전체 백업 파일이 다운로드되었습니다.`, 'success');
+        };
+
+        // 백업/복원 모달 제어 및 상태 표시
+        function setBackupBusy(isBusy, message = '') {
+            const box = document.getElementById('backup-status-box');
+            const textEl = document.getElementById('backup-status-text');
+            box.classList.toggle('hidden', !isBusy);
+            if (message) textEl.textContent = message;
+
+            ['btn-backup-all-json', 'btn-backup-all-html', 'btn-restore-json'].forEach(id => {
+                const btn = document.getElementById(id);
+                if (btn) {
+                    btn.disabled = isBusy;
+                    btn.classList.toggle('opacity-50', isBusy);
+                    btn.classList.toggle('pointer-events-none', isBusy);
+                }
+            });
+        }
+
+        document.getElementById('btn-open-backup-modal').onclick = () => {
+            setBackupBusy(false);
+            document.getElementById('modal-backup').classList.remove('hidden');
+        };
+        document.getElementById('btn-close-backup-modal').onclick = () => {
+            document.getElementById('modal-backup').classList.add('hidden');
+        };
+        document.getElementById('modal-backup').addEventListener('click', (e) => {
+            if (e.target.id === 'modal-backup') {
+                document.getElementById('modal-backup').classList.add('hidden');
+            }
+        });
+
+        /**
+         * 백업 대상 작품들과 회차들에서 참조하는 모든 분리 저장 이미지(mediaId)를 수집합니다.
+         */
+        async function collectMediaMap(novels, episodes, onProgress) {
+            const mediaIds = new Set();
+            novels.forEach(n => {
+                if (!n.coverUrl && n.coverMediaId) mediaIds.add(n.coverMediaId);
+            });
+            episodes.forEach(ep => {
+                (ep.blocks || []).forEach(b => {
+                    if (b.type === 'image' && !b.url && b.mediaId) {
+                        mediaIds.add(b.mediaId);
+                    }
+                });
+            });
+
+            const mediaMap = {};
+            const ids = Array.from(mediaIds);
+            for (let i = 0; i < ids.length; i++) {
+                const mid = ids[i];
+                if (onProgress) onProgress(`이미지 데이터를 수집하는 중... (${i + 1}/${ids.length})`);
+                const src = await resolveImageSrc('', mid);
+                if (src) mediaMap[mid] = src;
+            }
+            return mediaMap;
+        }
+
+        /**
+         * 오프라인 브라우저에서 바로 열람 가능한 독립형 HTML 소장본 문서를 생성합니다.
+         */
+        function buildStandaloneHtml(archiveTitle, novels, allEpisodes, mediaMap) {
+            const exportedDate = formatDate(Date.now());
+            const tocItems = [];
+            const bodySections = [];
+
+            novels.forEach((novel, nIdx) => {
+                const eps = allEpisodes
+                    .filter(ep => ep.novelId === novel.id)
+                    .sort((a, b) => (a.episodeNumber || 0) - (b.episodeNumber || 0));
+
+                const novelAnchor = `novel-${nIdx + 1}`;
+                const coverSrc = novel.coverUrl || (novel.coverMediaId ? mediaMap[novel.coverMediaId] : '') || '';
+                const tagsHtml = (novel.tags || []).map(t => `<span class="tag">#${escapeHtml(t)}</span>`).join('');
+
+                tocItems.push(`
+                    <li class="toc-novel">
+                        <a href="#${novelAnchor}"><strong>${escapeHtml(novel.title)}</strong> <span class="muted">(${eps.length}화)</span></a>
+                        ${eps.length > 0 ? `<ul class="toc-eps">${eps.map((ep, eIdx) =>
+                            `<li><a href="#${novelAnchor}-ep-${eIdx + 1}">${ep.episodeNumber}화. ${escapeHtml(ep.title || '무제')}</a></li>`
+                        ).join('')}</ul>` : ''}
+                    </li>
+                `);
+
+                const epsHtml = eps.map((ep, eIdx) => {
+                    const blocksHtml = (ep.blocks || []).map(b => {
+                        if (b.type === 'text') {
+                            return `<div class="paragraph">${escapeHtml(b.content || '')}</div>`;
+                        }
+                        if (b.type === 'image') {
+                            const imgSrc = b.url || (b.mediaId ? mediaMap[b.mediaId] : '') || '';
+                            if (!imgSrc) return `<p class="muted">[삽화 이미지 없음]</p>`;
+                            return `
+                                <figure class="illustration">
+                                    <img src="${imgSrc}" alt="${escapeHtml(b.caption || '삽화')}">
+                                    ${b.caption ? `<figcaption>${escapeHtml(b.caption)}</figcaption>` : ''}
+                                </figure>
+                            `;
+                        }
+                        return '';
+                    }).join('\n');
+
+                    return `
+                        <article id="${novelAnchor}-ep-${eIdx + 1}" class="episode">
+                            <div class="ep-meta">EPISODE ${ep.episodeNumber} · ${formatDate(ep.createdAt || ep.updatedAt)}</div>
+                            <h3 class="ep-title">${ep.episodeNumber}화. ${escapeHtml(ep.title || '무제')}</h3>
+                            <div class="ep-body">${blocksHtml || '<p class="muted">내용 없음</p>'}</div>
+                        </article>
+                    `;
+                }).join('\n');
+
+                bodySections.push(`
+                    <section id="${novelAnchor}" class="novel-section">
+                        <div class="novel-header">
+                            ${coverSrc ? `<img src="${coverSrc}" alt="${escapeHtml(novel.title)}" class="novel-cover">` : ''}
+                            <div class="novel-info">
+                                <div class="tags">${tagsHtml}</div>
+                                <h2 class="novel-title">${escapeHtml(novel.title)}</h2>
+                                <p class="novel-synopsis">${escapeHtml(novel.synopsis || '줄거리 없음')}</p>
+                            </div>
+                        </div>
+                        ${epsHtml || '<p class="muted">등록된 회차가 없습니다.</p>'}
+                    </section>
+                `);
+            });
+
+            return `<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>${escapeHtml(archiveTitle)}</title>
+<style>
+    :root { --bg: #F8F7F4; --card: #FFFFFF; --text: #1C1917; --muted: #78716C; --border: #E7E5E4; --accent: #4F46E5; }
+    @media (prefers-color-scheme: dark) {
+        :root { --bg: #141416; --card: #1C1C20; --text: #E4E4E7; --muted: #A1A1AA; --border: #27272A; --accent: #818CF8; }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Noto Serif KR", Georgia, serif; background: var(--bg); color: var(--text); line-height: 1.9; }
+    .container { max-width: 760px; margin: 0 auto; padding: 32px 20px 80px; }
+    .archive-header { text-align: center; padding-bottom: 28px; border-bottom: 1px solid var(--border); margin-bottom: 32px; }
+    .archive-header h1 { margin: 0 0 8px; font-size: 1.8rem; }
+    .muted { color: var(--muted); font-size: 0.85rem; font-family: sans-serif; }
+    .toc { background: var(--card); border: 1px solid var(--border); border-radius: 16px; padding: 20px 24px; margin-bottom: 40px; font-family: sans-serif; }
+    .toc h2 { margin: 0 0 12px; font-size: 1rem; }
+    .toc ul { list-style: none; padding-left: 0; margin: 0; }
+    .toc-novel { margin-bottom: 12px; }
+    .toc-eps { padding-left: 16px !important; margin-top: 6px !important; }
+    .toc-eps li { margin: 4px 0; font-size: 0.9rem; }
+    .toc a { color: var(--text); text-decoration: none; }
+    .toc a:hover { color: var(--accent); text-decoration: underline; }
+    .novel-section { margin-bottom: 64px; }
+    .novel-header { display: flex; gap: 20px; align-items: flex-start; background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 20px; margin-bottom: 32px; flex-wrap: wrap; }
+    .novel-cover { width: 120px; height: 170px; object-fit: cover; border-radius: 12px; flex-shrink: 0; }
+    .novel-info { flex: 1; min-width: 220px; }
+    .novel-title { margin: 6px 0 10px; font-size: 1.5rem; line-height: 1.3; }
+    .novel-synopsis { margin: 0; font-size: 0.92rem; color: var(--muted); white-space: pre-wrap; font-family: sans-serif; }
+    .tags { display: flex; flex-wrap: wrap; gap: 6px; font-family: sans-serif; }
+    .tag { font-size: 0.75rem; padding: 2px 8px; border-radius: 99px; background: var(--bg); border: 1px solid var(--border); color: var(--accent); }
+    .episode { background: var(--card); border: 1px solid var(--border); border-radius: 20px; padding: 28px 24px; margin-bottom: 28px; }
+    .ep-meta { font-size: 0.75rem; letter-spacing: 0.08em; color: var(--muted); font-family: sans-serif; }
+    .ep-title { margin: 6px 0 24px; padding-bottom: 14px; border-bottom: 1px solid var(--border); font-size: 1.35rem; }
+    .paragraph { white-space: pre-wrap; word-break: keep-all; margin-bottom: 1.2em; font-size: 1.05rem; }
+    .illustration { margin: 28px 0; text-align: center; }
+    .illustration img { max-width: 100%; max-height: 75vh; border-radius: 12px; box-shadow: 0 4px 16px rgba(0,0,0,0.1); }
+    .illustration figcaption { margin-top: 10px; font-size: 0.85rem; color: var(--muted); font-family: sans-serif; }
+    .back-top { position: fixed; right: 20px; bottom: 20px; padding: 10px 14px; border-radius: 99px; background: var(--accent); color: #fff; text-decoration: none; font-size: 0.8rem; font-family: sans-serif; box-shadow: 0 4px 12px rgba(0,0,0,0.2); }
+</style>
+</head>
+<body>
+    <div id="top" class="container">
+        <header class="archive-header">
+            <h1>${escapeHtml(archiveTitle)}</h1>
+            <p class="muted">백업 일시: ${exportedDate} · 총 ${novels.length}개 작품 / ${allEpisodes.length}개 회차</p>
+        </header>
+        <nav class="toc">
+            <h2>목차</h2>
+            <ul>${tocItems.join('')}</ul>
+        </nav>
+        <main>${bodySections.join('\n')}</main>
+    </div>
+    <a href="#top" class="back-top">맨 위로 ↑</a>
+</body>
+</html>`;
+        }
+
+        // 1) 소설 전체 백업 (.json 다운로드)
+        document.getElementById('btn-backup-all-json').onclick = async () => {
+            if (state.novels.length === 0) {
+                showToast('백업할 작품이 없습니다.', 'error');
+                return;
+            }
+            try {
+                setBackupBusy(true, '작품과 이미지 데이터를 묶는 중...');
+                const mediaMap = await collectMediaMap(state.novels, state.episodes, (msg) => setBackupBusy(true, msg));
+
+                const backupPayload = {
+                    version: 1,
+                    app: 'MyNovelArchive',
+                    exportedAt: Date.now(),
+                    novels: state.novels,
+                    episodes: state.episodes,
+                    media: mediaMap
+                };
+
+                const dateStamp = formatDate(Date.now()).replace(/\./g, '');
+                downloadFile(
+                    `내서재_전체백업_${dateStamp}.json`,
+                    JSON.stringify(backupPayload, null, 2),
+                    'application/json;charset=utf-8'
+                );
+                showToast(`전체 백업 완료 (${state.novels.length}개 작품, ${state.episodes.length}개 회차)`, 'success');
+                document.getElementById('modal-backup').classList.add('hidden');
+            } catch (err) {
+                console.error('JSON 전체 백업 실패:', err);
+                showToast('JSON 백업 중 오류가 발생했습니다.', 'error');
+            } finally {
+                setBackupBusy(false);
+            }
+        };
+
+        // 2) 소설 전체 소장본 백업 (.html 다운로드)
+        document.getElementById('btn-backup-all-html').onclick = async () => {
+            if (state.novels.length === 0) {
+                showToast('백업할 작품이 없습니다.', 'error');
+                return;
+            }
+            try {
+                setBackupBusy(true, 'HTML 소장본을 생성하는 중...');
+                const mediaMap = await collectMediaMap(state.novels, state.episodes, (msg) => setBackupBusy(true, msg));
+                const html = buildStandaloneHtml('내 서재 — 개인 소설 전체 소장본', state.novels, state.episodes, mediaMap);
+                const dateStamp = formatDate(Date.now()).replace(/\./g, '');
+                downloadFile(`내서재_전체소장본_${dateStamp}.html`, html, 'text/html;charset=utf-8');
+                showToast('HTML 전체 소장본이 다운로드되었습니다.', 'success');
+                document.getElementById('modal-backup').classList.add('hidden');
+            } catch (err) {
+                console.error('HTML 전체 백업 실패:', err);
+                showToast('HTML 백업 중 오류가 발생했습니다.', 'error');
+            } finally {
+                setBackupBusy(false);
+            }
+        };
+
+        // 개별 작품 HTML 소장본 다운로드
+        document.getElementById('btn-export-novel-html').onclick = async () => {
+            const novel = state.novels.find(n => n.id === state.selectedNovelId);
+            if (!novel) return;
+            const eps = getEpisodesForNovel(novel.id);
+            try {
+                showToast('삽화가 포함된 HTML 소장본을 생성하는 중...');
+                const mediaMap = await collectMediaMap([novel], eps);
+                const html = buildStandaloneHtml(novel.title, [novel], eps, mediaMap);
+                const safeNovel = novel.title.replace(/[\\/:*?"<>|]/g, '_');
+                downloadFile(`${safeNovel}_소장본_${formatDate(Date.now()).replace(/\./g, '')}.html`, html, 'text/html;charset=utf-8');
+                showToast(`"${novel.title}" HTML 소장본이 다운로드되었습니다.`, 'success');
+            } catch (err) {
+                console.error('개별 HTML 백업 실패:', err);
+                showToast('HTML 생성 중 오류가 발생했습니다.', 'error');
+            }
+        };
+
+        // 3) 백업 파일 불러오기 (.json 복원)
+        document.getElementById('btn-restore-json').onclick = () => {
+            document.getElementById('input-restore-json').click();
+        };
+
+        document.getElementById('input-restore-json').addEventListener('change', async (e) => {
+            const file = e.target.files[0];
+            e.target.value = '';
+            if (!file || !state.user || !state.isAuthorized) return;
+
+            try {
+                const text = await file.text();
+                const data = JSON.parse(text);
+
+                if (!data || !Array.isArray(data.novels) || !Array.isArray(data.episodes)) {
+                    showToast('올바른 서재 백업(.json) 파일이 아닙니다.', 'error');
+                    return;
+                }
+
+                const confirmed = await showConfirm(
+                    '백업 파일 불러오기',
+                    `${data.novels.length}개의 작품과 ${data.episodes.length}개의 회차를 현재 서재로 불러올까요?\n기존 작품은 유지되며 새로 추가됩니다.`,
+                    '불러오기',
+                    false
+                );
+                if (!confirmed) return;
+
+                setBackupBusy(true, '백업 데이터를 복원하는 중...');
+                const uid = state.user.uid;
+                const mediaEntries = Object.entries(data.media || {});
+                const mediaIdMap = {};
+
+                // 1단계: 분리 저장된 이미지(표지/삽화) 복원
+                for (let i = 0; i < mediaEntries.length; i++) {
+                    const [oldMediaId, dataUrl] = mediaEntries[i];
+                    if (!dataUrl) continue;
+                    setBackupBusy(true, `이미지 복원 중... (${i + 1}/${mediaEntries.length})`);
+                    const mediaRef = await addDoc(collection(db, 'artifacts', appId, 'users', uid, 'media'), {
+                        dataUrl,
+                        category: 'restored',
+                        createdAt: Date.now()
+                    });
+                    mediaIdMap[oldMediaId] = mediaRef.id;
+                    state.mediaCache.set(mediaRef.id, dataUrl);
+                }
+
+                // 2단계: 작품 메타데이터 복원
+                const novelIdMap = {};
+                for (let i = 0; i < data.novels.length; i++) {
+                    const n = data.novels[i];
+                    setBackupBusy(true, `작품 복원 중... (${i + 1}/${data.novels.length})`);
+                    const newNovelPayload = {
+                        title: n.title || '복원된 작품',
+                        synopsis: n.synopsis || '',
+                        tags: Array.isArray(n.tags) ? n.tags : [],
+                        coverUrl: n.coverUrl || '',
+                        coverMediaId: n.coverMediaId ? (mediaIdMap[n.coverMediaId] || '') : '',
+                        createdAt: n.createdAt || Date.now(),
+                        updatedAt: n.updatedAt || Date.now()
+                    };
+                    const novelRef = await addDoc(collection(db, 'artifacts', appId, 'users', uid, 'novels'), newNovelPayload);
+                    if (n.id) novelIdMap[n.id] = novelRef.id;
+                }
+
+                // 3단계: 회차 및 블록(본문+삽화) 복원
+                let restoredEpCount = 0;
+                for (let i = 0; i < data.episodes.length; i++) {
+                    const ep = data.episodes[i];
+                    const mappedNovelId = novelIdMap[ep.novelId];
+                    if (!mappedNovelId) continue;
+
+                    setBackupBusy(true, `회차 복원 중... (${i + 1}/${data.episodes.length})`);
+                    const remappedBlocks = (ep.blocks || []).map(b => {
+                        if (b.type === 'image') {
+                            return {
+                                id: b.id || generateId(),
+                                type: 'image',
+                                url: b.url || '',
+                                mediaId: b.mediaId ? (mediaIdMap[b.mediaId] || '') : '',
+                                caption: b.caption || ''
+                            };
+                        }
+                        return {
+                            id: b.id || generateId(),
+                            type: 'text',
+                            content: b.content || ''
+                        };
+                    });
+
+                    await addDoc(collection(db, 'artifacts', appId, 'users', uid, 'episodes'), {
+                        novelId: mappedNovelId,
+                        episodeNumber: ep.episodeNumber || 1,
+                        title: ep.title || `${ep.episodeNumber || 1}화`,
+                        blocks: remappedBlocks,
+                        charCount: ep.charCount || 0,
+                        imageCount: remappedBlocks.filter(b => b.type === 'image').length,
+                        createdAt: ep.createdAt || Date.now(),
+                        updatedAt: ep.updatedAt || Date.now()
+                    });
+                    restoredEpCount++;
+                }
+
+                showToast(`복원 완료! (${data.novels.length}개 작품, ${restoredEpCount}개 회차 추가됨)`, 'success');
+                document.getElementById('modal-backup').classList.add('hidden');
+            } catch (err) {
+                console.error('백업 복원 실패:', err);
+                showToast('백업 파일을 불러오는 중 오류가 발생했습니다.', 'error');
+            } finally {
+                setBackupBusy(false);
+            }
+        });
+
+        // =====================================================================
+        // 7. 모바일 홈 화면 앱 추가(PWA 아이콘/매니페스트 및 설치 안내)
+        // =====================================================================
+        let deferredInstallPrompt = null;
+
+        function createAppIconDataUrl(size = 192) {
+            const canvas = document.createElement('canvas');
+            canvas.width = size;
+            canvas.height = size;
+            const ctx = canvas.getContext('2d');
+
+            // 배경 (인디고 둥근 사각형)
+            const r = size * 0.22;
+            ctx.fillStyle = '#4F46E5';
+            ctx.beginPath();
+            ctx.moveTo(r, 0);
+            ctx.arcTo(size, 0, size, size, r);
+            ctx.arcTo(size, size, 0, size, r);
+            ctx.arcTo(0, size, 0, 0, r);
+            ctx.arcTo(0, 0, size, 0, r);
+            ctx.closePath();
+            ctx.fill();
+
+            // 책 심볼 드로잉
+            ctx.strokeStyle = '#FFFFFF';
+            ctx.lineWidth = size * 0.06;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+
+            const cx = size / 2;
+            const topY = size * 0.30;
+            const botY = size * 0.72;
+            const halfW = size * 0.26;
+
+            ctx.beginPath();
+            ctx.moveTo(cx, topY + size * 0.04);
+            ctx.lineTo(cx, botY);
+            ctx.moveTo(cx, topY + size * 0.04);
+            ctx.quadraticCurveTo(cx - halfW * 0.5, topY - size * 0.03, cx - halfW, topY + size * 0.03);
+            ctx.lineTo(cx - halfW, botY - size * 0.04);
+            ctx.quadraticCurveTo(cx - halfW * 0.5, botY - size * 0.09, cx, botY);
+            ctx.moveTo(cx, topY + size * 0.04);
+            ctx.quadraticCurveTo(cx + halfW * 0.5, topY - size * 0.03, cx + halfW, topY + size * 0.03);
+            ctx.lineTo(cx + halfW, botY - size * 0.04);
+            ctx.quadraticCurveTo(cx + halfW * 0.5, botY - size * 0.09, cx, botY);
+            ctx.stroke();
+
+            return canvas.toDataURL('image/png');
+        }
+
+        function setupPwaSupport() {
+            try {
+                const icon192 = createAppIconDataUrl(192);
+                const icon512 = createAppIconDataUrl(512);
+
+                const iconLink = document.getElementById('app-icon-link');
+                const appleIconLink = document.getElementById('apple-touch-icon-link');
+                if (iconLink) iconLink.href = icon192;
+                if (appleIconLink) appleIconLink.href = icon192;
+
+                const manifest = {
+                    name: '내 서재 — 개인 소설 보관함',
+                    short_name: '내 서재',
+                    description: '나 혼자만 사용하는 개인 소설 보관 및 열람 앱',
+                    start_url: window.location.href,
+                    display: 'standalone',
+                    background_color: '#F8F7F4',
+                    theme_color: '#F8F7F4',
+                    icons: [
+                        { src: icon192, sizes: '192x192', type: 'image/png' },
+                        { src: icon512, sizes: '512x512', type: 'image/png' }
+                    ]
+                };
+
+                const manifestBlob = new Blob([JSON.stringify(manifest)], { type: 'application/manifest+json' });
+                const manifestUrl = URL.createObjectURL(manifestBlob);
+                const manifestLink = document.getElementById('app-manifest-link');
+                if (manifestLink) manifestLink.href = manifestUrl;
+            } catch (err) {
+                console.warn('PWA 매니페스트 초기화 생략:', err);
+            }
+        }
+
+        setupPwaSupport();
+
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredInstallPrompt = e;
+            const installBtn = document.getElementById('btn-trigger-pwa-install');
+            if (installBtn) installBtn.classList.remove('hidden');
+        });
+
+        window.addEventListener('appinstalled', () => {
+            deferredInstallPrompt = null;
+            const installBtn = document.getElementById('btn-trigger-pwa-install');
+            if (installBtn) installBtn.classList.add('hidden');
+            showToast('홈 화면에 앱이 추가되었습니다!', 'success');
+        });
+
+        document.getElementById('btn-open-install-modal').onclick = () => {
+            document.getElementById('modal-install').classList.remove('hidden');
+        };
+        document.getElementById('btn-close-install-modal').onclick = () => {
+            document.getElementById('modal-install').classList.add('hidden');
+        };
+        document.getElementById('modal-install').addEventListener('click', (e) => {
+            if (e.target.id === 'modal-install') {
+                document.getElementById('modal-install').classList.add('hidden');
+            }
+        });
+        document.getElementById('btn-trigger-pwa-install').onclick = async () => {
+            if (!deferredInstallPrompt) return;
+            deferredInstallPrompt.prompt();
+            const { outcome } = await deferredInstallPrompt.userChoice;
+            if (outcome === 'accepted') {
+                document.getElementById('modal-install').classList.add('hidden');
+            }
+            deferredInstallPrompt = null;
+        };
+    </script>
+</body>
+</html>
